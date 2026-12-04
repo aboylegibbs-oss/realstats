@@ -1,0 +1,132 @@
+// Upload page: log in with Google, read a Spotify "Extended streaming history" export
+// in the browser, and save the plays to Supabase under the logged-in user.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import JSZip from "https://esm.sh/jszip@3";
+import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const log = (msg) => { $("log").textContent += msg + "\n"; };
+
+const MIN_MS = 30_000;   // Spotify counts a "stream" after 30 seconds; shorter plays are dropped
+const BATCH = 1000;
+
+// ── Login ──────────────────────────────────────────────────────────────
+async function showUser() {
+  const { data: { user } } = await sb.auth.getUser();
+  $("signed-out").hidden = !!user;
+  $("signed-in").hidden = !user;
+  if (user) $("who").textContent = user.user_metadata.full_name || user.email;
+  return user;
+}
+$("login").onclick = () =>
+  sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/upload" } });
+$("logout").onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); showUser(); };
+sb.auth.onAuthStateChange(() => showUser());
+showUser();
+
+// ── Reading the export ─────────────────────────────────────────────────
+// Spotify's zip contains files like "Spotify Extended Streaming History/Streaming_History_Audio_2021-2023_0.json".
+async function readFiles(fileList) {
+  const jsonTexts = [];
+  for (const f of fileList) {
+    if (f.name.toLowerCase().endsWith(".zip")) {
+      const zip = await JSZip.loadAsync(f);
+      for (const [path, entry] of Object.entries(zip.files)) {
+        if (/Streaming_History_Audio.*\.json$/i.test(path) && !entry.dir) {
+          log(`Reading ${path.split("/").pop()}`);
+          jsonTexts.push(await entry.async("string"));
+        }
+      }
+    } else if (/\.json$/i.test(f.name)) {
+      log(`Reading ${f.name}`);
+      jsonTexts.push(await f.text());
+    }
+  }
+  return jsonTexts.flatMap((t) => JSON.parse(t));
+}
+
+// One raw export record → one row for the plays table (or null to skip it).
+function toPlay(r, userId) {
+  if (!r.master_metadata_track_name || !r.spotify_track_uri) return null; // podcasts/audiobooks/unknown
+  if ((r.ms_played ?? 0) < MIN_MS) return null;
+  return {
+    user_id: userId,
+    played_at: r.ts,                       // when it stopped playing, UTC
+    ms_played: r.ms_played,
+    track: r.master_metadata_track_name,
+    artist: r.master_metadata_album_artist_name,
+    album: r.master_metadata_album_album_name,
+    track_uri: r.spotify_track_uri,
+    skipped: !!r.skipped,
+    platform: simplifyPlatform(r.platform),
+    source: "history",
+    // deliberately NOT kept: ip_addr, conn_country, user_agent, offline flags
+  };
+}
+function simplifyPlatform(p = "") {
+  p = p.toLowerCase();
+  if (p.includes("ios")) return "iOS";
+  if (p.includes("android")) return "Android";
+  if (p.includes("os x") || p.includes("osx") || p.includes("mac")) return "Mac";
+  if (p.includes("windows")) return "Windows";
+  if (p.includes("web")) return "Web";
+  if (p.includes("cast") || p.includes("speaker") || p.includes("tv")) return "Speaker/TV";
+  return p ? "Other" : null;
+}
+
+// ── Saving ─────────────────────────────────────────────────────────────
+$("file").onchange = async (e) => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  $("log").textContent = ""; $("summary").innerHTML = "";
+  const user = await showUser();
+  if (!user) return log("Please log in first.");
+
+  try {
+    const raw = await readFiles(files);
+    const plays = raw.map((r) => toPlay(r, user.id)).filter(Boolean);
+    // Same play can appear twice across files; keep one.
+    const unique = [...new Map(plays.map((p) => [p.played_at + p.track_uri, p])).values()]
+      .sort((a, b) => a.played_at.localeCompare(b.played_at));
+    log(`${raw.length.toLocaleString()} records → ${unique.length.toLocaleString()} song plays over 30s`);
+    if (!unique.length) return log("No song plays found. Is this the Extended streaming history zip?");
+
+    let saved = 0;
+    for (let i = 0; i < unique.length; i += BATCH) {
+      const chunk = unique.slice(i, i + BATCH);
+      const { error } = await sb.from("plays")
+        .upsert(chunk, { onConflict: "user_id,played_at,track_uri", ignoreDuplicates: true });
+      if (error) throw error;
+      saved += chunk.length;
+      $("log").textContent = $("log").textContent.replace(/Saving.*\n?$/, "") + `Saving… ${saved.toLocaleString()} / ${unique.length.toLocaleString()}\n`;
+    }
+
+    const first = unique[0].played_at, last = unique.at(-1).played_at;
+    // History now covers up to `last`, so drop live-logged plays from that period (they'd double count).
+    await sb.from("plays").delete().eq("user_id", user.id).eq("source", "api").lte("played_at", last);
+    await sb.from("uploads").insert({
+      user_id: user.id, files: files.map((f) => f.name), plays_added: unique.length,
+      first_play: first, last_play: last,
+    });
+    log("Done!");
+    showSummary(unique, first, last);
+  } catch (err) {
+    console.error(err);
+    log("Something went wrong: " + (err.message || err));
+  }
+};
+
+function showSummary(plays, first, last) {
+  const hours = Math.round(plays.reduce((s, p) => s + p.ms_played, 0) / 3_600_000);
+  const top = (key) => Object.entries(plays.reduce((m, p) => (m[p[key]] = (m[p[key]] || 0) + 1, m), {}))
+    .sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const list = (rows) => "<table>" + rows.map(([k, n], i) => `<tr><td>${i + 1}</td><td>${esc(k)}</td><td>${n.toLocaleString()}</td></tr>`).join("") + "</table>";
+  const d = (s) => new Date(s).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  $("summary").innerHTML = `
+    <h2>Your lifetime</h2>
+    <p>${plays.length.toLocaleString()} plays · ${hours.toLocaleString()} hours · ${d(first)} – ${d(last)}</p>
+    <div class="row"><div><h3>Top artists</h3>${list(top("artist"))}</div>
+    <div><h3>Top tracks</h3>${list(top("track"))}</div></div>`;
+}

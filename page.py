@@ -82,7 +82,7 @@ def build(plays, out_path):
   th, td {{ text-align:left; padding:3px 6px; border-bottom:1px solid #eee; vertical-align:top; }}
   th {{ color:#777; font-weight:500; }} .muted {{ color:#888; }}
 </style></head><body>
-<h1>#RealStatsEnjoyer</h1><div class="muted">Updated {updated}</div>
+<h1>#RealStatsEnjoyer</h1><div class="muted">Updated {updated} · <a href="/upload">Upload your Spotify data</a> · <a href="/privacy">Privacy</a></div>
 {''.join(parts)}
 </body></html>""")
 

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload your Spotify data · #RealStatsEnjoyer</title>
+<link rel="stylesheet" href="/basic.css">
+</head><body>
+<h1>#RealStatsEnjoyer</h1>
+<div class="muted"><a href="/">Home</a> · <a href="/privacy">Privacy</a></div>
+
+<h2>Upload your Spotify data</h2>
+
+<div id="signed-out" hidden>
+  <p>Log in so your stats are saved to your own account.</p>
+  <button id="login">Log in with Google</button>
+</div>
+
+<div id="signed-in" hidden>
+  <p>Logged in as <b id="who"></b> · <a href="#" id="logout">Log out</a></p>
+
+  <ol>
+    <li>On Spotify, go to <a href="https://www.spotify.com/account/privacy/" target="_blank">Account → Privacy</a>
+        and request <b>Extended streaming history</b>. Spotify emails you a zip (can take a few days).</li>
+    <li>Drop that zip (or the JSON files inside it) here:</li>
+  </ol>
+  <input type="file" id="file" accept=".zip,.json" multiple>
+  <p class="muted">Your file is read in your browser. Only song plays (track, artist, album, time, how long,
+    skipped, device type) are saved. IP addresses, location and podcasts are thrown away.</p>
+
+  <pre id="log"></pre>
+  <div id="summary"></div>
+</div>
+
+<script type="module" src="/upload.js"></script>
+</body></html>
