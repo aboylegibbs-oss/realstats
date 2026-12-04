@@ -117,7 +117,9 @@ function folded(headers, rows, keep = 12) {
 }
 
 async function showFun(since) {
-  const [f, g] = await Promise.all([rpc("stats_fun", { uid: profile.id, since }), rpc("stats_genres", { uid: profile.id, since })]);
+  const [f, g, k] = await Promise.all([rpc("stats_fun", { uid: profile.id, since }),
+    rpc("stats_genres", { uid: profile.id, since }), rpc("stats_skips", { uid: profile.id, since })]);
+  const starts = k.full_plays + k.quick, skips = k.full_skips + k.quick;
   const total = f.hours.reduce((a, b) => a + b, 0);
   const night = f.hours.slice(0, 5).reduce((a, b) => a + b, 0);
   const peak = f.hours.indexOf(Math.max(...f.hours));
@@ -130,7 +132,7 @@ async function showFun(since) {
     ["Longest streak", s ? `${num(s.days)} days in a row (${day(s.from)} – ${day(s.to)})` : "–"],
     ["Biggest day", f.biggest_day ? `${num(f.biggest_day.plays)} songs, ${num(Math.round(f.biggest_day.minutes / 60))} hours on ${day(f.biggest_day.day)}` : "–"],
     ["On repeat", f.on_repeat ? `${f.on_repeat.name} by ${f.on_repeat.artist}, ${f.on_repeat.plays}× on ${day(f.on_repeat.day)}` : "–"],
-    ["Skip rate", f.skips.known ? `${pct(f.skips.skipped, f.skips.known)}%` : "–"],
+    ["Skip rate", starts ? `${pct(skips, starts)}%` : "–"],
     ["New artists", num(f.discoveries.count)],
   ];
   $("facts").innerHTML = facts.map(([k, v]) => `<div><div class="muted">${k}</div><b>${esc(v)}</b></div>`).join("");
@@ -145,12 +147,14 @@ async function showFun(since) {
   $("seasons").innerHTML = folded(["Season", "Top genres"], g.seasons.map((r) => [r.label, r.genres.join(", ")]), 8);
   $("genre-months").innerHTML = folded(["Month", "Top genres"], g.months.map((r) => [monthName(r.month), r.genres.join(", ")]));
 
-  $("skip-rate").textContent = f.skips.known
-    ? `You skipped ${num(f.skips.skipped)} of ${num(f.skips.known)} songs (${pct(f.skips.skipped, f.skips.known)}%). ` +
-      "Only uploaded history says what was skipped, and plays under 30 seconds aren't saved, so quick skips don't show up here."
+  $("skip-rate").textContent = starts
+    ? `You skipped ${num(skips)} of ${num(starts)} songs you started (${pct(skips, starts)}%): ` +
+      `${num(k.quick)} quick skips under 30 seconds and ${num(k.full_skips)} later on. ` +
+      (k.quick ? "" : "Re-upload your Spotify zip to count quick skips. ") +
+      "Skips only come from uploaded history."
     : "Skips only come from uploaded Spotify history.";
-  $("most-skipped").innerHTML = table(["Track", "Artist", "Skipped"], f.most_skipped.map((r) => [r.name, r.artist, `${r.rate}% of ${num(r.plays)}`]));
-  $("ride-or-die").innerHTML = table(["Track", "Artist", "Plays"], f.ride_or_die.map((r) => [r.name, r.artist, num(r.plays)]));
+  $("most-skipped").innerHTML = table(["Track", "Artist", "Skipped"], k.most_skipped.map((r) => [r.name, r.artist, `${r.rate}% of ${num(r.plays)}`]));
+  $("ride-or-die").innerHTML = table(["Track", "Artist", "Plays"], k.ride_or_die.map((r) => [r.name, r.artist, num(r.plays)]));
 
   $("discovery-count").textContent = since
     ? `${num(f.discoveries.count)} artists you'd never played before.`

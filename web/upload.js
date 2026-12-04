@@ -64,6 +64,19 @@ function toPlay(r, userId) {
     // deliberately NOT kept: ip_addr, conn_country, user_agent, offline flags
   };
 }
+// Songs played for under 30 seconds go to a separate table, only used for skip stats.
+function toQuickPlay(r, userId) {
+  if (!r.master_metadata_track_name || !r.spotify_track_uri) return null;
+  const ms = r.ms_played ?? 0;
+  if (ms >= MIN_MS || ms <= 0) return null;   // 0 ms = never actually started
+  return {
+    user_id: userId, played_at: r.ts, ms_played: ms,
+    track: r.master_metadata_track_name, artist: r.master_metadata_album_artist_name,
+    track_uri: r.spotify_track_uri,
+  };
+}
+const dedupe = (rows) => [...new Map(rows.map((p) => [p.played_at + p.track_uri, p])).values()];
+
 function simplifyPlatform(p = "") {
   p = p.toLowerCase();
   if (p.includes("ios")) return "iOS";
@@ -87,9 +100,10 @@ $("file").onchange = async (e) => {
     const raw = await readFiles(files);
     const plays = raw.map((r) => toPlay(r, user.id)).filter(Boolean);
     // Same play can appear twice across files; keep one.
-    const unique = [...new Map(plays.map((p) => [p.played_at + p.track_uri, p])).values()]
-      .sort((a, b) => a.played_at.localeCompare(b.played_at));
-    log(`${raw.length.toLocaleString()} records → ${unique.length.toLocaleString()} song plays over 30s`);
+    const unique = dedupe(plays).sort((a, b) => a.played_at.localeCompare(b.played_at));
+    const quick = dedupe(raw.map((r) => toQuickPlay(r, user.id)).filter(Boolean));
+    log(`${raw.length.toLocaleString()} records → ${unique.length.toLocaleString()} song plays over 30s` +
+        ` + ${quick.length.toLocaleString()} quick plays (for skip stats)`);
     if (!unique.length) return log("No song plays found. Is this the Extended streaming history zip?");
 
     let saved = 0, added = 0;
@@ -103,6 +117,14 @@ $("file").onchange = async (e) => {
       saved += chunk.length;
       added += data.length;
       $("log").textContent = $("log").textContent.replace(/Saving.*\n?$/, "") + `Saving… ${saved.toLocaleString()} / ${unique.length.toLocaleString()}\n`;
+    }
+
+    for (let i = 0; i < quick.length; i += BATCH) {
+      const { error } = await sb.from("short_plays")
+        .upsert(quick.slice(i, i + BATCH), { onConflict: "user_id,played_at,track_uri", ignoreDuplicates: true });
+      if (error) throw error;
+      $("log").textContent = $("log").textContent.replace(/Saving.*\n?$/, "") +
+        `Saving quick plays… ${Math.min(i + BATCH, quick.length).toLocaleString()} / ${quick.length.toLocaleString()}\n`;
     }
 
     const first = unique[0].played_at, last = unique.at(-1).played_at;
