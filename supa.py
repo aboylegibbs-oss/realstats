@@ -6,8 +6,9 @@ trusted places: your Mac and the private GitHub Actions job. Never in the websit
 import json
 import os
 import urllib.request
+from pathlib import Path
 
-from connect import ROOT
+ROOT = Path(__file__).parent
 
 
 def settings():
@@ -21,38 +22,42 @@ def settings():
     return env
 
 
-def enabled():
+def request(method, path, body=None, prefer=None):
+    """Call the database's REST API, e.g. request("GET", "plays?select=id&limit=1")."""
     s = settings()
-    return all(s.get(k) for k in ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "REALSTATS_OWNER_ID"))
+    headers = {"apikey": s["SUPABASE_SECRET_KEY"], "Content-Type": "application/json"}
+    if prefer:
+        headers["Prefer"] = prefer
+    req = urllib.request.Request(f"{s['SUPABASE_URL']}/rest/v1/{path}", method=method, headers=headers,
+                                 data=json.dumps(body).encode() if body is not None else None)
+    with urllib.request.urlopen(req) as r:
+        text = r.read().decode()
+        return json.loads(text) if text else None
 
 
-def to_row(p, user_id):
-    """A logged play (plays.jsonl format) → a row for the plays table."""
-    return {
-        "user_id": user_id,
-        "played_at": p["played_at"],
-        "ms_played": p.get("duration_ms") or 0,   # the API gives track length, not time listened
-        "track": p["track"],
-        "artist": p["artist"],
-        "album": p["album"],
-        "track_uri": f"spotify:track:{p['track_id']}",
-        "source": "api",
-    }
+def live_users():
+    """Everyone with live tracking on and a saved Spotify sign-in."""
+    return request("GET", "spotify_tokens?select=user_id,refresh_token,profiles!inner(live_tracking)"
+                          "&profiles.live_tracking=eq.true")
 
 
-def save_plays(plays, user_id=None, batch=500):
-    """Insert plays, skipping any already stored (same user + time + track)."""
-    s = settings()
-    user_id = user_id or s["REALSTATS_OWNER_ID"]
-    rows = [to_row(p, user_id) for p in plays]
+def latest_live_play(user_id):
+    rows = request("GET", f"plays?select=played_at&user_id=eq.{user_id}&source=eq.api"
+                          "&order=played_at.desc&limit=1")
+    return rows[0]["played_at"] if rows else None
+
+
+def save_token(user_id, refresh_token):
+    request("POST", "spotify_tokens?on_conflict=user_id",
+            {"user_id": user_id, "refresh_token": refresh_token, "updated_at": "now()"},
+            prefer="resolution=merge-duplicates,return=minimal")
+
+
+def save_plays(rows, batch=500):
+    """Insert plays, skipping any already stored (same user + time + track). Returns how many were new."""
+    added = 0
     for i in range(0, len(rows), batch):
-        req = urllib.request.Request(
-            f"{s['SUPABASE_URL']}/rest/v1/plays?on_conflict=user_id,played_at,track_uri",
-            data=json.dumps(rows[i:i + batch]).encode(), method="POST",
-            headers={
-                "apikey": s["SUPABASE_SECRET_KEY"],
-                "Content-Type": "application/json",
-                "Prefer": "resolution=ignore-duplicates,return=minimal",
-            })
-        urllib.request.urlopen(req).read()
-    return len(rows)
+        saved = request("POST", "plays?on_conflict=user_id,played_at,track_uri&select=id", rows[i:i + batch],
+                        prefer="resolution=ignore-duplicates,return=representation")
+        added += len(saved or [])
+    return added

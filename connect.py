@@ -1,4 +1,9 @@
-"""Sign in to Spotify once, save a refresh token, and print a quick test of your data.
+"""Spotify helpers, plus a one-time sign-in for the site owner.
+
+Running this file signs you in to Spotify in the browser, saves the sign-in to the
+database (spotify_tokens, which only the logger can read), turns on live tracking
+for your profile, and prints a quick test. Rerun it if Spotify's sign-in expires
+(every ~180 days).
 
 Run:  uv run --no-project python connect.py
 """
@@ -14,9 +19,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-# Where plays + the saved sign-in live. Locally: ./data (a clone of the private data repo).
-DATA = Path(os.environ.get("REALSTATS_DATA", ROOT / "data"))
-TOKEN_FILE = DATA / "token.json"
 SCOPES = "user-read-recently-played user-top-read user-read-currently-playing user-library-read"
 
 
@@ -83,20 +85,10 @@ def sign_in(env):
     return tok
 
 
-def get_token(env):
-    """Return a fresh access token. Only the long-lived refresh token is saved to disk,
-    so token.json changes only when Spotify rotates it."""
-    if TOKEN_FILE.exists():
-        saved = json.loads(TOKEN_FILE.read_text())
-        tok = token_request(env, {"grant_type": "refresh_token", "refresh_token": saved["refresh_token"]})
-        tok.setdefault("refresh_token", saved["refresh_token"])
-    else:
-        tok = sign_in(env)
-    DATA.mkdir(parents=True, exist_ok=True)
-    keep = {"refresh_token": tok["refresh_token"]}
-    if not TOKEN_FILE.exists() or json.loads(TOKEN_FILE.read_text()) != keep:
-        TOKEN_FILE.write_text(json.dumps(keep, indent=2) + "\n")
-        TOKEN_FILE.chmod(0o600)
+def refresh(env, refresh_token):
+    """Trade a saved refresh token for a fresh access token (Spotify may also rotate the refresh token)."""
+    tok = token_request(env, {"grant_type": "refresh_token", "refresh_token": refresh_token})
+    tok.setdefault("refresh_token", refresh_token)
     return tok
 
 
@@ -108,16 +100,15 @@ def api(tok, path):
 
 
 if __name__ == "__main__":
+    import supa
     env = load_env()
-    tok = get_token(env)
+    tok = sign_in(env)
+    owner = supa.settings()["REALSTATS_OWNER_ID"]
+    supa.save_token(owner, tok["refresh_token"])
+    supa.request("PATCH", f"profiles?id=eq.{owner}", {"live_tracking": True})
     me = api(tok, "/me")
-    print(f"\nConnected as {me.get('display_name') or me.get('id')}\n")
-
-    print("Last 10 plays:")
-    for item in api(tok, "/me/player/recently-played?limit=10")["items"]:
+    print(f"\nConnected as {me.get('display_name') or me.get('id')}; sign-in saved to the database.\n")
+    print("Last 5 plays:")
+    for item in api(tok, "/me/player/recently-played?limit=5")["items"]:
         t = item["track"]
         print(f"  {item['played_at'][:16].replace('T', ' ')}  {t['name']} - {t['artists'][0]['name']}")
-
-    print("\nTop 5 artists (last ~4 weeks):")
-    for i, a in enumerate(api(tok, "/me/top/artists?limit=5&time_range=short_term")["items"], 1):
-        print(f"  {i}. {a['name']}")

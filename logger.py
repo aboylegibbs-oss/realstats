@@ -1,71 +1,65 @@
-"""Save new Spotify plays to plays.jsonl (one play per line), then rebuild index.html.
+"""Save new Spotify plays for everyone with live tracking on.
 
-Spotify only remembers your last 50 plays, so this runs on a schedule (hourly on GitHub
-Actions) to catch everything before it drops off.
+Spotify only remembers each person's last 50 plays, so this runs every hour
+(GitHub Actions) to catch everything before it drops off. Plays and sign-ins live
+in the database; nothing is stored in files.
 
 Run by hand:  uv run --no-project python logger.py
 """
-import json
+import sys
+import urllib.error
 from datetime import datetime, timezone
 
-from connect import DATA, api, get_token, load_env
-
-PLAYS = DATA / "plays.jsonl"
-
-
-def read_plays():
-    if not PLAYS.exists():
-        return []
-    return [json.loads(line) for line in PLAYS.read_text().splitlines() if line.strip()]
+import supa
+from connect import api, load_env, refresh
 
 
-def log_new_plays():
-    tok = get_token(load_env())
-    plays = read_plays()
-    seen = {p["played_at"] for p in plays}
-    api_plays = [p["played_at"] for p in plays if p.get("source", "api") == "api"]
+def to_ms(ts):
+    """'2026-12-04T02:00:13.34+00:00' or '...Z' → milliseconds (works on older Pythons too)."""
+    base, _, frac = ts.replace("Z", "+00:00")[:-6].partition(".")
+    dt = datetime.fromisoformat(base).replace(tzinfo=timezone.utc)
+    return int(dt.timestamp() * 1000) + int((frac + "000")[:3] if frac else 0)
+
+
+def log_user(env, user_id, refresh_token):
+    tok = refresh(env, refresh_token)
+    if tok["refresh_token"] != refresh_token:          # Spotify rotated it: keep the new one
+        supa.save_token(user_id, tok["refresh_token"])
 
     path = "/me/player/recently-played?limit=50"
-    if api_plays:
-        last = max(api_plays)
-        after_ms = int(datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp() * 1000)
-        path += f"&after={after_ms}"
+    last = supa.latest_live_play(user_id)
+    if last:
+        path += f"&after={to_ms(last)}"
 
-    new = []
+    rows = []
     for it in api(tok, path).get("items", []):
-        if it["played_at"] in seen:
-            continue
-        t = it["track"]
-        new.append({
+        t = it.get("track") or {}
+        if not t.get("id"):
+            continue                                   # local files / unavailable tracks
+        rows.append({
+            "user_id": user_id,
             "played_at": it["played_at"],
-            "track_id": t["id"],
+            "ms_played": t["duration_ms"],             # the API gives track length, not time listened
             "track": t["name"],
             "artist": t["artists"][0]["name"],
-            "artists": [a["name"] for a in t["artists"]],
-            "artist_id": t["artists"][0]["id"],
             "album": t["album"]["name"],
-            "album_id": t["album"]["id"],
-            "duration_ms": t["duration_ms"],
-            "context": (it.get("context") or {}).get("uri"),
+            "track_uri": t["uri"],
             "source": "api",
         })
-
-    # Save to the database (Supabase). Duplicates are ignored, so re-runs are safe.
-    import supa
-    if new and supa.enabled():
-        supa.save_plays(new)
-
-    if new:
-        plays.extend(new)
-        plays.sort(key=lambda p: p["played_at"])
-        DATA.mkdir(parents=True, exist_ok=True)
-        PLAYS.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in plays))
-    return len(new), len(plays)
+    return supa.save_plays(rows)
 
 
 if __name__ == "__main__":
-    import page
-    added, total = log_new_plays()
-    page.build(read_plays(), DATA / "index.html")
-    stamp = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
-    print(f"{stamp}  +{added} new plays  ({total} total)")
+    env = load_env()
+    users = supa.live_users()
+    failed = 0
+    for n, u in enumerate(users, 1):
+        try:
+            added = log_user(env, u["user_id"], u["refresh_token"])
+            print(f"user {n}: +{added} new plays")      # no names: Actions logs can be visible
+        except urllib.error.HTTPError as e:
+            failed += 1
+            print(f"user {n}: failed ({e.code}). If 400/401, their Spotify sign-in expired.")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    print(f"{stamp}: {len(users)} live users, {failed} failed")
+    sys.exit(1 if failed else 0)
