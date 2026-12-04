@@ -69,7 +69,12 @@ async function main() {
       `${num(s.tracks)} songs · since ${since(s.first_play)}`
     : "No plays yet.";
 
-  if (profile.is_me) showOwnerControls();
+  if (profile.is_me) {
+    showOwnerControls();
+    // Remember your time zone so "what hour you listen" is in your local time for everyone.
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) await sb.from("profiles").update({ timezone: tz }).eq("id", profile.id);
+  }
   document.querySelectorAll("#ranges button").forEach((b) => (b.onclick = () => showRange(b)));
   showRange(document.querySelector('#ranges button[data-days="30"]'));
   showYears();
@@ -89,6 +94,70 @@ async function showRange(button) {
       : table(["#", kind === "track" ? "Track" : "Album", "Artist", "Plays"],
               rows.map((r, i) => [i + 1, r.name, r.artist, num(r.plays)]));
   }
+  showFun(since);
+}
+
+// ── Fun stuff ──────────────────────────────────────────────────────────
+const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+const day = (d) => new Date(d + (String(d).length === 10 ? "T12:00:00" : "")).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const monthName = (m) => new Date(m + "-15T12:00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" });
+const hourName = (h) => (h % 12 || 12) + (h < 12 ? "am" : "pm");
+
+// Simple horizontal bars: [[label, value], ...]
+function bars(rows, fmt = num) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return '<table class="bars">' + rows.map(([label, v]) =>
+    `<tr><td>${esc(label)}</td><td><div class="bar" style="width:${(100 * v) / max}%"></div></td><td>${esc(fmt(v))}</td></tr>`).join("") + "</table>";
+}
+// Long month-by-month lists: show the latest 12, the rest behind "show all".
+function folded(headers, rows, keep = 12) {
+  if (rows.length <= keep) return table(headers, rows);
+  return table(headers, rows.slice(0, keep)) +
+    `<details><summary class="muted">Show all ${rows.length}</summary>${table(headers, rows.slice(keep))}</details>`;
+}
+
+async function showFun(since) {
+  const [f, g] = await Promise.all([rpc("stats_fun", { uid: profile.id, since }), rpc("stats_genres", { uid: profile.id, since })]);
+  const total = f.hours.reduce((a, b) => a + b, 0);
+  const night = f.hours.slice(0, 5).reduce((a, b) => a + b, 0);
+  const peak = f.hours.indexOf(Math.max(...f.hours));
+  const s = f.longest_streak;
+
+  const facts = [
+    ["Peak hour", total ? hourName(peak) : "–"],
+    ["Night owl", `${pct(night, total)}% between midnight and 5am`],
+    ["Days with music", `${num(f.days_listened)}`],
+    ["Longest streak", s ? `${num(s.days)} days in a row (${day(s.from)} – ${day(s.to)})` : "–"],
+    ["Biggest day", f.biggest_day ? `${num(f.biggest_day.plays)} songs, ${num(Math.round(f.biggest_day.minutes / 60))} hours on ${day(f.biggest_day.day)}` : "–"],
+    ["On repeat", f.on_repeat ? `${f.on_repeat.name} by ${f.on_repeat.artist}, ${f.on_repeat.plays}× on ${day(f.on_repeat.day)}` : "–"],
+    ["Skip rate", f.skips.known ? `${pct(f.skips.skipped, f.skips.known)}%` : "–"],
+    ["New artists", num(f.discoveries.count)],
+  ];
+  $("facts").innerHTML = facts.map(([k, v]) => `<div><div class="muted">${k}</div><b>${esc(v)}</b></div>`).join("");
+
+  $("tz").textContent = `(${f.timezone.replace(/_/g, " ")})`;
+  $("hours").innerHTML = bars(f.hours.map((n, h) => [hourName(h), n]));
+  $("weekdays").innerHTML = bars(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => [d, f.weekdays[i]]));
+  $("platforms").innerHTML = bars(f.platforms.map((p) => [p.name, p.plays]));
+
+  $("genre-note").textContent = `Genres come from MusicBrainz and cover ${g.coverage}% of these plays. Songs can count toward a few genres.`;
+  $("genres").innerHTML = g.top.length ? bars(g.top.map((r) => [r.name, r.plays])) : '<p class="muted">Nothing here yet.</p>';
+  $("seasons").innerHTML = folded(["Season", "Top genres"], g.seasons.map((r) => [r.label, r.genres.join(", ")]), 8);
+  $("genre-months").innerHTML = folded(["Month", "Top genres"], g.months.map((r) => [monthName(r.month), r.genres.join(", ")]));
+
+  $("skip-rate").textContent = f.skips.known
+    ? `You skipped ${num(f.skips.skipped)} of ${num(f.skips.known)} songs (${pct(f.skips.skipped, f.skips.known)}%). ` +
+      "Only uploaded history says what was skipped, and plays under 30 seconds aren't saved, so quick skips don't show up here."
+    : "Skips only come from uploaded Spotify history.";
+  $("most-skipped").innerHTML = table(["Track", "Artist", "Skipped"], f.most_skipped.map((r) => [r.name, r.artist, `${r.rate}% of ${num(r.plays)}`]));
+  $("ride-or-die").innerHTML = table(["Track", "Artist", "Plays"], f.ride_or_die.map((r) => [r.name, r.artist, num(r.plays)]));
+
+  $("discovery-count").textContent = since
+    ? `${num(f.discoveries.count)} artists you'd never played before.`
+    : `${num(f.discoveries.count)} artists in total.`;
+  $("discoveries").innerHTML = table(["Artist", "First played", "Plays"], f.discoveries.top.map((r) => [r.name, day(r.first_at), num(r.plays)]));
+  $("firsts").innerHTML = table(["Artist", "First song", "When"], f.firsts.map((r) => [r.name, r.first_track, day(r.first_at)]));
+  $("eras").innerHTML = folded(["Month", "Artist", "Plays"], f.eras.map((r) => [monthName(r.month), r.artist, `${num(r.plays)} of ${num(r.total)}`]));
 }
 
 async function showYears() {

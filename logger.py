@@ -10,6 +10,7 @@ import sys
 import urllib.error
 from datetime import datetime, timezone
 
+import genres
 import supa
 from connect import api, load_env, refresh
 
@@ -60,6 +61,10 @@ if __name__ == "__main__":
         except urllib.error.HTTPError as e:
             failed += 1
             print(f"user {n}: failed ({e.code}). If 400/401, their Spotify sign-in expired.")
+    try:
+        genres.fill(40)                                 # genres for newly played artists (~1 min max)
+    except Exception as e:                              # nice to have; never fail the job over it
+        print(f"genres: skipped this hour ({type(e).__name__})")
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     print(f"{stamp}: {len(users)} live users, {failed} failed")
     sys.exit(1 if failed else 0)
