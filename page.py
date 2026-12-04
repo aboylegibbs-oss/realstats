@@ -1,4 +1,7 @@
-"""Build a plain white stats page (data/index.html) from plays.db. Design comes later."""
+"""Build a plain white stats page (data/index.html) from plays.jsonl. Design comes later.
+
+Run by hand:  uv run --no-project python page.py
+"""
 import html
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -28,8 +31,17 @@ def table(headers, rows):
     return f"<table><tr>{head}</tr>{body or '<tr><td>No plays yet</td></tr>'}</table>"
 
 
-def build(db_path, out_path):
-    con = sqlite3.connect(db_path)
+def load(plays):
+    """Put the plays in an in-memory SQLite table so the stats are simple SQL."""
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE plays (played_at TEXT, track TEXT, artist TEXT, album TEXT, duration_ms INTEGER)")
+    con.executemany("INSERT INTO plays VALUES (?,?,?,?,?)",
+                    [(p["played_at"], p["track"], p["artist"], p["album"], p.get("duration_ms") or 0) for p in plays])
+    return con
+
+
+def build(plays, out_path):
+    con = load(plays)
     total, mins, first = con.execute(
         "SELECT COUNT(*), COALESCE(SUM(duration_ms),0)/60000, MIN(played_at) FROM plays").fetchone()
     today_start = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -73,3 +85,9 @@ def build(db_path, out_path):
 <h1>#RealStatsEnjoyer</h1><div class="muted">Updated {updated}</div>
 {''.join(parts)}
 </body></html>""")
+
+
+if __name__ == "__main__":
+    from logger import DATA, read_plays
+    build(read_plays(), DATA / "index.html")
+    print(f"Built {DATA / 'index.html'}")

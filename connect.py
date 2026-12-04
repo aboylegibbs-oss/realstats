@@ -1,8 +1,9 @@
 """Sign in to Spotify once, save a refresh token, and print a quick test of your data.
 
-Run:  uv run connect.py
+Run:  uv run --no-project python connect.py
 """
 import base64
+import os
 import json
 import secrets
 import time
@@ -13,16 +14,22 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-TOKEN_FILE = ROOT / ".spotify_token.json"
+# Where plays + the saved sign-in live. Locally: ./data (a clone of the private data repo).
+DATA = Path(os.environ.get("REALSTATS_DATA", ROOT / "data"))
+TOKEN_FILE = DATA / "token.json"
 SCOPES = "user-read-recently-played user-top-read user-read-currently-playing user-library-read"
 
 
 def load_env():
-    env = {}
-    for line in (ROOT / ".env").read_text().splitlines():
-        if "=" in line and not line.strip().startswith("#"):
-            k, v = line.split("=", 1)
-            env[k.strip()] = v.strip()
+    """Keys come from .env locally, or from environment variables (GitHub secrets) in the cloud."""
+    env = {k: os.environ[k] for k in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REDIRECT_URI")
+           if os.environ.get(k)}
+    if (ROOT / ".env").exists():
+        for line in (ROOT / ".env").read_text().splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                env.setdefault(k.strip(), v.strip())
+    env.setdefault("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
     if not env.get("SPOTIFY_CLIENT_SECRET"):
         raise SystemExit("Paste your client secret into .env (SPOTIFY_CLIENT_SECRET=...) first.")
     return env
@@ -77,17 +84,19 @@ def sign_in(env):
 
 
 def get_token(env):
+    """Return a fresh access token. Only the long-lived refresh token is saved to disk,
+    so token.json changes only when Spotify rotates it."""
     if TOKEN_FILE.exists():
-        tok = json.loads(TOKEN_FILE.read_text())
-        if time.time() < tok["expires_at"]:
-            return tok
-        new = token_request(env, {"grant_type": "refresh_token", "refresh_token": tok["refresh_token"]})
-        new.setdefault("refresh_token", tok["refresh_token"])
-        tok = new
+        saved = json.loads(TOKEN_FILE.read_text())
+        tok = token_request(env, {"grant_type": "refresh_token", "refresh_token": saved["refresh_token"]})
+        tok.setdefault("refresh_token", saved["refresh_token"])
     else:
         tok = sign_in(env)
-    TOKEN_FILE.write_text(json.dumps(tok))
-    TOKEN_FILE.chmod(0o600)
+    DATA.mkdir(parents=True, exist_ok=True)
+    keep = {"refresh_token": tok["refresh_token"]}
+    if not TOKEN_FILE.exists() or json.loads(TOKEN_FILE.read_text()) != keep:
+        TOKEN_FILE.write_text(json.dumps(keep, indent=2) + "\n")
+        TOKEN_FILE.chmod(0o600)
     return tok
 
 
