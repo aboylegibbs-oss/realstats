@@ -32,8 +32,8 @@ For the hourly cloud run, add `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SUP
 - `connect.py`: Spotify sign-in and API helper
 - `supa.py`: tiny database client (uses the secret key, so only runs in trusted places)
 - `logger.py`: saves new plays for every live-tracked user
+- `genres.py`: looks up artist genres on MusicBrainz (Spotify no longer shares genres with dev apps)
 - `web/`: the website
 - `supabase/migrations/`: database tables, privacy rules and stats functions
 
 Your keys live in `.env`, which is git-ignored.
-- `genres.py`: looks up artist genres on MusicBrainz (Spotify no longer shares genres with dev apps)
