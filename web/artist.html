@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artist · #RealStatsEnjoyer</title>
+<link rel="stylesheet" href="/basic.css">
+</head><body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="/">#RealStatsEnjoyer</a>
+  <nav>
+    <a href="/me">My stats</a><a href="/upload">Upload</a><a href="/preferences">Preferences</a><a class="hide-sm" href="/privacy">Privacy</a>
+    <span id="auth"></span>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<div id="message"></div>
+
+<div id="page" hidden>
+  <div class="hero">
+    <div class="avatar artist-avatar" aria-hidden="true"></div>
+    <div>
+      <a class="muted back" id="back" href="/">← Back</a>
+      <h1 id="name"></h1>
+      <div class="muted" id="rank"></div>
+      <div class="chips" id="genres"></div>
+    </div>
+  </div>
+  <div class="stats" id="summary"></div>
+
+  <section class="card">
+    <h2>How you met</h2>
+    <p class="sub" id="met"></p>
+    <div class="grid">
+      <div><h3>The first songs you heard</h3><div id="first-songs"></div></div>
+      <div><h3>First song each year</h3><div id="years"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Over time</h2>
+    <p class="sub" id="timeline-note"></p>
+    <div id="timeline" class="chart"></div>
+    <h3 style="margin-top:24px">By year</h3>
+    <div id="years-chart" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Favorites</h2>
+    <div class="grid">
+      <div><h3>Top songs</h3><div id="top-tracks"></div></div>
+      <div><h3>Top albums</h3><div id="top-albums"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Fun facts</h2>
+    <div class="facts" id="facts"></div>
+  </section>
+
+  <section class="card">
+    <h2>When you play them</h2>
+    <div class="grid">
+      <div><h3>By hour</h3><div id="hours"></div></div>
+      <div><h3>By day</h3><div id="weekdays"></div></div>
+    </div>
+  </section>
+</div>
+</main>
+
+<script type="module" src="/artist.js"></script>
+</body></html>

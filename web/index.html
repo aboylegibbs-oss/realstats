@@ -31,9 +31,9 @@
   </div>
   <div class="stats" id="summary"></div>
 
-  <!-- Range switcher: everything below follows it, except tables marked all time -->
+  <!-- Range switcher: everything below follows it, except cards marked all time -->
   <div class="rangebar">
-    <div id="ranges">
+    <div id="ranges" class="seg">
       <button data-days="7">7 days</button>
       <button data-days="30">30 days</button>
       <button data-days="365">1 year</button>
@@ -45,11 +45,20 @@
 
   <section class="card">
     <h2>Top</h2>
+    <p class="sub">Click any artist for their page.</p>
     <div class="grid three">
       <div><h3>Artists</h3><div id="top-artist"></div></div>
       <div><h3>Tracks</h3><div id="top-track"></div></div>
       <div><h3>Albums</h3><div id="top-album"></div></div>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>Over time</h2>
+    <p class="sub" id="timeline-note"></p>
+    <div id="timeline" class="chart"></div>
+    <h3 style="margin-top:24px">Skip rate</h3>
+    <div id="skip-timeline" class="chart"></div>
   </section>
 
   <section class="card">
@@ -61,7 +70,9 @@
   <section class="card">
     <h2>When &amp; where</h2>
     <p class="sub">Times are in <span id="tz"></span>.</p>
-    <div class="grid">
+    <h3>Every hour of the week</h3>
+    <div id="heat" class="chart"></div>
+    <div class="grid" style="margin-top:24px">
       <div><h3>By hour</h3><div id="hours"></div></div>
       <div><h3>By day</h3><div id="weekdays"></div>
            <h3 style="margin-top:24px">By device</h3><div id="platforms"></div></div>
@@ -69,12 +80,30 @@
   </section>
 
   <section class="card">
+    <h2>Your top artists over time</h2>
+    <p class="sub">Your top 6 for this range. Hover for each point.</p>
+    <div id="artist-lines"></div>
+  </section>
+
+  <section class="card">
     <h2>Genres</h2>
     <p class="sub" id="genre-note"></p>
     <div class="grid">
       <div><h3>Top genres</h3><div id="genres"></div></div>
-      <div><h3>By season · all time</h3><div id="seasons"></div></div>
+      <div><h3>Over time</h3><div id="genre-lines"></div></div>
     </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Seasons</h2><p class="sub">All time. Winter is Dec–Feb.</p></div>
+      <div class="seg" id="season-mode">
+        <button data-mode="combined" class="active">All years together</button>
+        <button data-mode="each">Each year</button>
+      </div>
+    </div>
+    <div id="seasons-combined"></div>
+    <div id="seasons-each" hidden></div>
   </section>
 
   <section class="card">
@@ -107,7 +136,11 @@
   <section class="card">
     <h2>Year by year</h2>
     <p class="sub">All time.</p>
-    <div id="years"></div>
+    <div id="years-chart" class="chart"></div>
+    <div class="grid" style="margin-top:20px">
+      <div><div id="years"></div></div>
+      <div><h3>First song of every year</h3><div id="first-songs"></div></div>
+    </div>
   </section>
 
   <section class="card">

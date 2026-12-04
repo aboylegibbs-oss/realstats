@@ -61,3 +61,16 @@ def save_plays(rows, batch=500):
                         prefer="resolution=ignore-duplicates,return=representation")
         added += len(saved or [])
     return added
+
+
+STATS_PARTS = ("fun", "genres", "skips", "more", "timeline", "seasons")
+
+
+def refresh_stats(user_id):
+    """Recompute someone's saved all-time stats (one part per request, each a second or two)."""
+    for part in STATS_PARTS:
+        request("POST", "rpc/refresh_stats", {"uid": user_id, "part": part})
+
+
+def users_with_plays():
+    return request("POST", "rpc/users_with_plays", {}) or []

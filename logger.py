@@ -65,6 +65,12 @@ if __name__ == "__main__":
         genres.fill(40)                                 # genres for newly played artists (~1 min max)
     except Exception as e:                              # nice to have; never fail the job over it
         print(f"genres: skipped this hour ({type(e).__name__})")
+    # Recompute everyone's saved all-time stats so pages load fast with the new plays and genres.
+    for u in supa.users_with_plays():
+        try:
+            supa.refresh_stats(u)
+        except urllib.error.HTTPError as e:
+            print(f"stats refresh failed for one user ({e.code})")
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     print(f"{stamp}: {len(users)} live users, {failed} failed")
     sys.exit(1 if failed else 0)

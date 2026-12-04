@@ -52,9 +52,10 @@ h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 /* ── Range switcher (sticks under the top bar) ── */
 .rangebar { position: sticky; top: 56px; z-index: 5; background: var(--bg); padding: 10px 0;
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-#ranges { display: inline-flex; background: var(--fill); border-radius: 999px; padding: 3px; }
-#ranges button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; color: var(--ink-2); }
-#ranges button.active { background: var(--ink); color: #fff; }
+/* Segmented toggles (range, seasons) */
+.seg { display: inline-flex; background: var(--fill); border-radius: 999px; padding: 3px; flex: none; }
+.seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; color: var(--ink-2); }
+.seg button.active { background: var(--ink); color: #fff; }
 
 /* ── Buttons ── */
 button { font: inherit; font-size: 14px; cursor: pointer; padding: 8px 16px; border-radius: 999px;
@@ -109,7 +110,7 @@ input[type=file] { padding: 18px; border: 1px dashed var(--ink-3); border-radius
   .topbar nav .hide-sm { display: none; }
   .card { padding: 16px; }
   .rangebar { top: 56px; }
-  #ranges button { padding: 6px 10px; font-size: 13px; }
+  .seg button { padding: 6px 10px; font-size: 13px; }
 }
 
 /* ── Preferences ── */
@@ -125,3 +126,40 @@ input[type=file] { padding: 18px; border: 1px dashed var(--ink-3); border-radius
 .switch input:checked + span::after { transform: translateX(18px); }
 .switch input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .units-link { margin-left: auto; font-size: 13px; }
+
+/* ── Charts ── */
+.chart { width: 100%; }
+.chart svg, .multiples svg { display: block; overflow: visible; }
+.axis { font-size: 11px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.mark { transition: opacity .1s; } .mark.dim { opacity: .35; }
+.chart-tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px;
+  line-height: 1.4; padding: 7px 10px; border-radius: 8px; max-width: 260px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.chart-tip b { font-weight: 600; }
+.multiples { display: grid; gap: 6px; }
+.multiple { display: grid; grid-template-columns: minmax(90px, 150px) 1fr 64px; align-items: center; gap: 12px; }
+.m-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-total { text-align: right; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.axis-note { font-size: 11px; color: var(--ink-3); margin-top: 8px; }
+a.artist { text-decoration: none; } a.artist:hover { text-decoration: underline; }
+
+/* Seasons */
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.seasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 20px; }
+.season { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.season h3 { margin-bottom: 2px; color: var(--ink); font-size: 13px; }
+.season-total { font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+.season-total b { font-size: 18px; color: var(--ink); }
+.season-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 12px 0 4px; }
+.season ol { margin: 0; padding-left: 18px; font-size: 13px; }
+.season .bars td { font-size: 12px; }
+#seasons-each .chart { margin-top: 8px; margin-bottom: 16px; }
+
+@media (max-width: 600px) {
+  .multiple { grid-template-columns: 90px 1fr 48px; gap: 8px; }
+}
+
+/* Artist pages */
+.back { font-size: 13px; text-decoration: none; display: inline-block; margin-bottom: 4px; }
+.artist-avatar { display: grid; place-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink-2); background: var(--card); }

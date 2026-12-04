@@ -175,6 +175,12 @@ $("file").onchange = async (e) => {
     const net = added - removed;
     log(`Done! Saved ${added.toLocaleString()} plays in place of the ${removed.toLocaleString()} you had for those dates ` +
         `(${net >= 0 ? "+" : ""}${net.toLocaleString()}).`);
+    // Recompute your saved all-time stats (one part at a time; each takes a second or two).
+    for (const part of ["fun", "genres", "skips", "more", "timeline", "seasons"]) {
+      log(`Updating your all-time stats: ${part}…`);
+      const { error } = await sb.rpc("refresh_stats", { uid: user.id, part });
+      if (error) log(`Couldn't update ${part} yet; it will update within the hour.`);
+    }
     log("See everything on your stats page: " + location.origin + "/me");
     showSummary(unique, first, last);
   } catch (err) {
