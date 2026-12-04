@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "stats",
+      "runtimeExecutable": "/opt/homebrew/bin/uv",
+      "runtimeArgs": ["run", "--no-project", "python", "-m", "http.server", "8000", "--bind", "127.0.0.1", "--directory", "data"],
+      "port": 8000
+    }
+  ]
+}

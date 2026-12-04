@@ -1,0 +1,4 @@
+.env
+.spotify_token.json
+data/
+__pycache__/
