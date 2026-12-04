@@ -104,6 +104,24 @@ function simplifyPlatform(p = "") {
 }
 
 // ── Saving ─────────────────────────────────────────────────────────────
+// An upload replaces your saved history for the dates it covers. Spotify's exports can list the
+// same play a second apart in different downloads, so adding on top would count it twice.
+// Deletes go a year at a time so no single request is too big. Returns how many rows went.
+async function clearRange(table, userId, from, to) {
+  let removed = 0;
+  for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) {
+    const start = from > `${y}` ? from : `${y}-01-01T00:00:00Z`;
+    const end = to < `${y + 1}` ? to : `${y + 1}-01-01T00:00:00Z`;
+    let q = sb.from(table).delete({ count: "exact" }).eq("user_id", userId).gte("played_at", start);
+    q = end === to ? q.lte("played_at", end) : q.lt("played_at", end);
+    if (table === "plays") q = q.eq("source", "history");
+    const { error, count } = await q;
+    if (error) throw error;
+    removed += count || 0;
+  }
+  return removed;
+}
+
 $("file").onchange = async (e) => {
   const files = [...e.target.files];
   if (!files.length) return;
@@ -120,6 +138,12 @@ $("file").onchange = async (e) => {
     log(`${raw.length.toLocaleString()} records → ${unique.length.toLocaleString()} song plays over 30s` +
         ` + ${quick.length.toLocaleString()} quick plays (for skip stats)`);
     if (!unique.length) return log("No song plays found. Is this the Extended streaming history zip?");
+
+    const times = [...unique, ...quick].map((p) => p.played_at).sort();
+    const first = times[0], last = times.at(-1);
+    log(`Replacing your saved history from ${first.slice(0, 10)} to ${last.slice(0, 10)}…`);
+    const removed = await clearRange("plays", user.id, first, last);
+    await clearRange("short_plays", user.id, first, last);
 
     let saved = 0, added = 0;
     for (let i = 0; i < unique.length; i += BATCH) {
@@ -142,15 +166,15 @@ $("file").onchange = async (e) => {
         `Saving quick plays… ${Math.min(i + BATCH, quick.length).toLocaleString()} / ${quick.length.toLocaleString()}\n`;
     }
 
-    const first = unique[0].played_at, last = unique.at(-1).played_at;
     // History now covers up to `last`, so drop live-logged plays from that period (they'd double count).
     await sb.from("plays").delete().eq("user_id", user.id).eq("source", "api").lte("played_at", last);
     await sb.from("uploads").insert({
       user_id: user.id, files: files.map((f) => f.name), plays_added: added,
       first_play: first, last_play: last,
     });
-    log(`Done! ${added.toLocaleString()} new plays saved` +
-        (added < unique.length ? ` (${(unique.length - added).toLocaleString()} were already there).` : "."));
+    const net = added - removed;
+    log(`Done! Saved ${added.toLocaleString()} plays in place of the ${removed.toLocaleString()} you had for those dates ` +
+        `(${net >= 0 ? "+" : ""}${net.toLocaleString()}).`);
     log("See everything on your stats page: " + location.origin + "/me");
     showSummary(unique, first, last);
   } catch (err) {
