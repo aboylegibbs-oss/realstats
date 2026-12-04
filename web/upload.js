@@ -27,23 +27,38 @@ showUser();
 
 // ── Reading the export ─────────────────────────────────────────────────
 // Spotify's zip contains files like "Spotify Extended Streaming History/Streaming_History_Audio_2021-2023_0.json".
+// Zips re-made on a Mac contain hidden "__MACOSX/._name.json" files that aren't JSON; skip them.
+const isHistoryFile = (path) => {
+  const name = path.split("/").pop();
+  return /^Streaming_History_Audio.*\.json$/i.test(name) && !path.includes("__MACOSX");
+};
+function parse(name, text) {
+  try {
+    const rows = JSON.parse(text.replace(/^\uFEFF/, ""));
+    if (Array.isArray(rows)) return rows;
+    log(`Skipped ${name}: not a list of plays`);
+  } catch {
+    log(`Skipped ${name}: couldn't read it`);
+  }
+  return [];
+}
 async function readFiles(fileList) {
-  const jsonTexts = [];
+  const rows = [];
   for (const f of fileList) {
     if (f.name.toLowerCase().endsWith(".zip")) {
       const zip = await JSZip.loadAsync(f);
       for (const [path, entry] of Object.entries(zip.files)) {
-        if (/Streaming_History_Audio.*\.json$/i.test(path) && !entry.dir) {
-          log(`Reading ${path.split("/").pop()}`);
-          jsonTexts.push(await entry.async("string"));
-        }
+        if (entry.dir || !isHistoryFile(path)) continue;
+        const name = path.split("/").pop();
+        log(`Reading ${name}`);
+        for (const r of parse(name, await entry.async("string"))) rows.push(r);
       }
-    } else if (/\.json$/i.test(f.name)) {
+    } else if (isHistoryFile(f.name)) {
       log(`Reading ${f.name}`);
-      jsonTexts.push(await f.text());
+      for (const r of parse(f.name, await f.text())) rows.push(r);
     }
   }
-  return jsonTexts.flatMap((t) => JSON.parse(t));
+  return rows;
 }
 
 // One raw export record → one row for the plays table (or null to skip it).
