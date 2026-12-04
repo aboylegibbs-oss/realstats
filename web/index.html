@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#RealStatsEnjoyer</title>
+<link rel="stylesheet" href="/basic.css">
+</head><body>
+<h1>#RealStatsEnjoyer</h1>
+<div class="muted">
+  <a href="/">Home</a> · <a href="/me">My stats</a> · <a href="/upload">Upload</a> · <a href="/privacy">Privacy</a>
+  · <span id="auth"></span>
+</div>
+
+<div id="message"></div>
+
+<div id="page" hidden>
+  <h2 id="name"></h2>
+  <p id="summary"></p>
+  <p id="owner-controls" hidden>
+    Your page is <b id="visibility"></b>. <button id="toggle-public"></button>
+    <span class="muted" id="share-link"></span>
+  </p>
+
+  <div id="ranges">
+    <button data-days="7">Last 7 days</button>
+    <button data-days="30">Last 30 days</button>
+    <button data-days="365">Last year</button>
+    <button data-days="">All time</button>
+  </div>
+  <p class="muted" id="range-summary"></p>
+  <div class="row">
+    <div><h3>Artists</h3><div id="top-artist"></div></div>
+    <div><h3>Tracks</h3><div id="top-track"></div></div>
+    <div><h3>Albums</h3><div id="top-album"></div></div>
+  </div>
+
+  <h2>Year by year</h2>
+  <div id="years"></div>
+
+  <h2>Recent plays</h2>
+  <div id="recent"></div>
+</div>
+
+<script type="module" src="/stats.js"></script>
+</body></html>

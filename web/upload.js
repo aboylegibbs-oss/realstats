@@ -92,13 +92,16 @@ $("file").onchange = async (e) => {
     log(`${raw.length.toLocaleString()} records → ${unique.length.toLocaleString()} song plays over 30s`);
     if (!unique.length) return log("No song plays found. Is this the Extended streaming history zip?");
 
-    let saved = 0;
+    let saved = 0, added = 0;
     for (let i = 0; i < unique.length; i += BATCH) {
       const chunk = unique.slice(i, i + BATCH);
-      const { error } = await sb.from("plays")
-        .upsert(chunk, { onConflict: "user_id,played_at,track_uri", ignoreDuplicates: true });
+      // ignoreDuplicates + select: only plays that weren't already stored come back
+      const { data, error } = await sb.from("plays")
+        .upsert(chunk, { onConflict: "user_id,played_at,track_uri", ignoreDuplicates: true })
+        .select("id");
       if (error) throw error;
       saved += chunk.length;
+      added += data.length;
       $("log").textContent = $("log").textContent.replace(/Saving.*\n?$/, "") + `Saving… ${saved.toLocaleString()} / ${unique.length.toLocaleString()}\n`;
     }
 
@@ -106,10 +109,12 @@ $("file").onchange = async (e) => {
     // History now covers up to `last`, so drop live-logged plays from that period (they'd double count).
     await sb.from("plays").delete().eq("user_id", user.id).eq("source", "api").lte("played_at", last);
     await sb.from("uploads").insert({
-      user_id: user.id, files: files.map((f) => f.name), plays_added: unique.length,
+      user_id: user.id, files: files.map((f) => f.name), plays_added: added,
       first_play: first, last_play: last,
     });
-    log("Done!");
+    log(`Done! ${added.toLocaleString()} new plays saved` +
+        (added < unique.length ? ` (${(unique.length - added).toLocaleString()} were already there).` : "."));
+    log("See everything on your stats page: " + location.origin + "/me");
     showSummary(unique, first, last);
   } catch (err) {
     console.error(err);
