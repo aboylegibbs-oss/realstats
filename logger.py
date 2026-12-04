@@ -50,6 +50,11 @@ def log_new_plays():
             "source": "api",
         })
 
+    # Save to the database (Supabase). Duplicates are ignored, so re-runs are safe.
+    import supa
+    if new and supa.enabled():
+        supa.save_plays(new)
+
     if new:
         plays.extend(new)
         plays.sort(key=lambda p: p["played_at"])
