@@ -6,6 +6,7 @@
 // public pages or your own, so this page can never show someone's private data.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_KEY, OWNER_SLUG } from "./config.js";
+import { getUnits } from "./units.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
@@ -47,9 +48,15 @@ async function renderAuth() {
 
 // ── Main ───────────────────────────────────────────────────────────────
 let profile;
+// Plays or minutes (set in Preferences). MIN picks the minutes number wherever there's a choice.
+let MIN = false;
+const UNIT = () => (MIN ? "Minutes" : "Plays");
+const amount = (r) => (MIN ? Math.round(r.minutes) : r.plays);
 
 async function main() {
   const user = await renderAuth();
+  MIN = (await getUnits(sb, user)) === "minutes";
+  $("units-link").textContent = MIN ? "Measured in minutes" : "Measured in plays";
   if (wantsMe && !user) {
     $("message").innerHTML = "<p>Log in to see your own stats.</p>";
     return;
@@ -68,8 +75,9 @@ async function main() {
   const [s] = await rpc("stats_summary", { uid: profile.id });
   const since = (d) => new Date(d).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   $("since").textContent = s.plays ? `Listening since ${since(s.first_play)}` : "No plays yet.";
-  $("summary").innerHTML = [["Plays", num(s.plays)], ["Hours", num(Math.round(s.minutes / 60))],
-    ["Artists", num(s.artists)], ["Songs", num(s.tracks)]]
+  $("summary").innerHTML = (MIN
+    ? [["Minutes", num(s.minutes)], ["Plays", num(s.plays)], ["Artists", num(s.artists)], ["Songs", num(s.tracks)]]
+    : [["Plays", num(s.plays)], ["Hours", num(Math.round(s.minutes / 60))], ["Artists", num(s.artists)], ["Songs", num(s.tracks)]])
     .map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
 
   if (profile.is_me) {
@@ -89,13 +97,15 @@ async function showRange(button) {
   const days = button.dataset.days;
   const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
   const [s] = await rpc("stats_summary", { uid: profile.id, since });
-  $("range-summary").textContent = `${num(s.plays)} plays · ${num(Math.round(s.minutes / 60))} hours`;
+  $("range-summary").textContent = MIN
+    ? `${num(s.minutes)} minutes · ${num(s.plays)} plays`
+    : `${num(s.plays)} plays · ${num(Math.round(s.minutes / 60))} hours`;
   for (const kind of ["artist", "track", "album"]) {
-    const rows = await rpc("stats_top", { uid: profile.id, kind, since, lim: 10 });
+    const rows = await rpc("stats_top", { uid: profile.id, kind, since, lim: 10, by_minutes: MIN });
     $("top-" + kind).innerHTML = kind === "artist"
-      ? table(["#", "Artist", "Plays"], rows.map((r, i) => [i + 1, r.name, num(r.plays)]))
-      : table(["#", kind === "track" ? "Track" : "Album", "Artist", "Plays"],
-              rows.map((r, i) => [i + 1, r.name, r.artist, num(r.plays)]));
+      ? table(["#", "Artist", UNIT()], rows.map((r, i) => [i + 1, r.name, num(amount(r))]))
+      : table(["#", kind === "track" ? "Track" : "Album", "Artist", UNIT()],
+              rows.map((r, i) => [i + 1, r.name, r.artist, num(amount(r))]));
   }
   showFun(since);
 }
@@ -123,9 +133,10 @@ async function showFun(since) {
   const [f, g, k] = await Promise.all([rpc("stats_fun", { uid: profile.id, since }),
     rpc("stats_genres", { uid: profile.id, since }), rpc("stats_skips", { uid: profile.id, since })]);
   const starts = k.full_plays + k.quick, skips = k.full_skips + k.quick;
-  const total = f.hours.reduce((a, b) => a + b, 0);
-  const night = f.hours.slice(0, 5).reduce((a, b) => a + b, 0);
-  const peak = f.hours.indexOf(Math.max(...f.hours));
+  const hours = MIN ? f.hours_min : f.hours, weekdays = MIN ? f.weekdays_min : f.weekdays;
+  const total = hours.reduce((a, b) => a + b, 0);
+  const night = hours.slice(0, 5).reduce((a, b) => a + b, 0);
+  const peak = hours.indexOf(Math.max(...hours));
   const s = f.longest_streak;
 
   const facts = [
@@ -141,12 +152,12 @@ async function showFun(since) {
   $("facts").innerHTML = facts.map(([k, v]) => `<div><div class="muted">${k}</div><b>${esc(v)}</b></div>`).join("");
 
   $("tz").textContent = f.timezone.replace(/_/g, " ");
-  $("hours").innerHTML = bars(f.hours.map((n, h) => [hourName(h), n]));
-  $("weekdays").innerHTML = bars(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => [d, f.weekdays[i]]));
-  $("platforms").innerHTML = bars(f.platforms.map((p) => [p.name, p.plays]));
+  $("hours").innerHTML = bars(hours.map((n, h) => [hourName(h), n]));
+  $("weekdays").innerHTML = bars(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => [d, weekdays[i]]));
+  $("platforms").innerHTML = bars(f.platforms.map((p) => [p.name, amount(p)]).sort((a, b) => b[1] - a[1]));
 
   $("genre-note").textContent = `Genres come from MusicBrainz and cover ${g.coverage}% of these plays. Songs can count toward a few genres.`;
-  $("genres").innerHTML = g.top.length ? bars(g.top.map((r) => [r.name, r.plays])) : '<p class="muted">Nothing here yet.</p>';
+  $("genres").innerHTML = g.top.length ? bars(g.top.map((r) => [r.name, amount(r)]).sort((a, b) => b[1] - a[1])) : '<p class="muted">Nothing here yet.</p>';
   $("seasons").innerHTML = folded(["Season", "Top genres"], g.seasons.map((r) => [r.label, r.genres.join(", ")]), 8);
   $("genre-months").innerHTML = folded(["Month", "Top genres"], g.months.map((r) => [monthName(r.month), r.genres.join(", ")]));
 
@@ -162,15 +173,17 @@ async function showFun(since) {
   $("discovery-count").textContent = since
     ? `${num(f.discoveries.count)} artists you'd never played before.`
     : `${num(f.discoveries.count)} artists in total.`;
-  $("discoveries").innerHTML = table(["Artist", "First played", "Plays"], f.discoveries.top.map((r) => [r.name, day(r.first_at), num(r.plays)]));
+  $("discoveries").innerHTML = table(["Artist", "First played", UNIT()], f.discoveries.top.map((r) => [r.name, day(r.first_at), num(amount(r))]));
   $("firsts").innerHTML = table(["Artist", "First song", "When"], f.firsts.map((r) => [r.name, r.first_track, day(r.first_at)]));
-  $("eras").innerHTML = folded(["Month", "Artist", "Plays"], f.eras.map((r) => [monthName(r.month), r.artist, `${num(r.plays)} of ${num(r.total)}`]));
+  $("eras").innerHTML = folded(["Month", "Artist", UNIT()], f.eras.map((r) => [monthName(r.month), r.artist,
+    MIN ? `${num(r.minutes)} of ${num(Math.round(r.total_min))}` : `${num(r.plays)} of ${num(r.total)}`]));
 }
 
 async function showYears() {
   const rows = await rpc("stats_by_year", { uid: profile.id });
-  $("years").innerHTML = table(["Year", "Plays", "Hours", "Top artist"],
-    rows.map((r) => [r.year, num(r.plays), num(r.hours), r.top_artist]));
+  $("years").innerHTML = MIN
+    ? table(["Year", "Minutes", "Plays", "Top artist"], rows.map((r) => [r.year, num(r.minutes), num(r.plays), r.top_artist_min]))
+    : table(["Year", "Plays", "Hours", "Top artist"], rows.map((r) => [r.year, num(r.plays), num(r.hours), r.top_artist]));
 }
 
 async function showRecent() {

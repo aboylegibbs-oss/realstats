@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preferences · #RealStatsEnjoyer</title>
+<link rel="stylesheet" href="/basic.css">
+</head><body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="/">#RealStatsEnjoyer</a>
+  <nav><a href="/me">My stats</a><a href="/upload">Upload</a><a href="/preferences">Preferences</a></nav>
+</div></header>
+<main class="wrap page">
+<h1>Preferences</h1>
+
+<section class="card">
+  <div class="setting">
+    <div>
+      <b>Measure in minutes</b>
+      <div class="muted" id="units-note">Rank and count everything by minutes listened instead of number of plays.</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="units" role="switch">
+      <span></span>
+    </label>
+  </div>
+
+  <div class="setting" id="public-row" hidden>
+    <div>
+      <b>Public stats page</b>
+      <div class="muted" id="public-note">Anyone with your link can see your stats.</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="public" role="switch">
+      <span></span>
+    </label>
+  </div>
+</section>
+
+<p class="muted" id="who"></p>
+</main>
+<script type="module" src="/preferences.js"></script>
+</body></html>
