@@ -14,8 +14,10 @@ const num = (n) => Number(n || 0).toLocaleString();
 
 function table(headers, rows) {
   if (!rows.length) return '<p class="muted">Nothing here yet.</p>';
-  return "<table><tr>" + headers.map((h) => `<th>${h}</th>`).join("") + "</tr>" +
-    rows.map((r) => "<tr>" + r.map((c) => `<td>${esc(c)}</td>`).join("") + "</tr>").join("") + "</table>";
+  const isNum = (c) => /^[\d,.]+%?( of [\d,]+)?$|^\d+% of/.test(String(c));
+  const kind = headers.map((h, i) => (h === "#" ? "rank" : rows.every((r) => isNum(r[i])) ? "num" : ""));
+  return "<table><tr>" + headers.map((h, i) => `<th class="${kind[i]}">${h === "#" ? "" : h}</th>`).join("") + "</tr>" +
+    rows.map((r) => "<tr>" + r.map((c, i) => `<td class="${kind[i]}">${esc(c)}</td>`).join("") + "</tr>").join("") + "</table>";
 }
 
 async function rpc(fn, args) {
@@ -61,13 +63,14 @@ async function main() {
   }
   $("page").hidden = false;
   $("name").textContent = profile.display_name || "Someone";
+  if (profile.avatar_url) $("avatar").outerHTML = `<img class="avatar" id="avatar" alt="" src="${esc(profile.avatar_url)}">`;
 
   const [s] = await rpc("stats_summary", { uid: profile.id });
-  const since = (d) => new Date(d).toLocaleDateString(undefined, { month: "short", year: "numeric" });
-  $("summary").textContent = s.plays
-    ? `${num(s.plays)} plays · ${num(Math.round(s.minutes / 60))} hours · ${num(s.artists)} artists · ` +
-      `${num(s.tracks)} songs · since ${since(s.first_play)}`
-    : "No plays yet.";
+  const since = (d) => new Date(d).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  $("since").textContent = s.plays ? `Listening since ${since(s.first_play)}` : "No plays yet.";
+  $("summary").innerHTML = [["Plays", num(s.plays)], ["Hours", num(Math.round(s.minutes / 60))],
+    ["Artists", num(s.artists)], ["Songs", num(s.tracks)]]
+    .map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
 
   if (profile.is_me) {
     showOwnerControls();
@@ -82,7 +85,7 @@ async function main() {
 }
 
 async function showRange(button) {
-  document.querySelectorAll("#ranges button").forEach((b) => (b.style.fontWeight = b === button ? "bold" : ""));
+  document.querySelectorAll("#ranges button").forEach((b) => b.classList.toggle("active", b === button));
   const days = button.dataset.days;
   const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
   const [s] = await rpc("stats_summary", { uid: profile.id, since });
@@ -107,7 +110,7 @@ const hourName = (h) => (h % 12 || 12) + (h < 12 ? "am" : "pm");
 function bars(rows, fmt = num) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return '<table class="bars">' + rows.map(([label, v]) =>
-    `<tr><td>${esc(label)}</td><td><div class="bar" style="width:${(100 * v) / max}%"></div></td><td>${esc(fmt(v))}</td></tr>`).join("") + "</table>";
+    `<tr><td>${esc(label)}</td><td><div class="track"><div class="bar" style="width:${(100 * v) / max}%"></div></div></td><td>${esc(fmt(v))}</td></tr>`).join("") + "</table>";
 }
 // Long month-by-month lists: show the latest 12, the rest behind "show all".
 function folded(headers, rows, keep = 12) {
@@ -137,7 +140,7 @@ async function showFun(since) {
   ];
   $("facts").innerHTML = facts.map(([k, v]) => `<div><div class="muted">${k}</div><b>${esc(v)}</b></div>`).join("");
 
-  $("tz").textContent = `(${f.timezone.replace(/_/g, " ")})`;
+  $("tz").textContent = f.timezone.replace(/_/g, " ");
   $("hours").innerHTML = bars(f.hours.map((n, h) => [hourName(h), n]));
   $("weekdays").innerHTML = bars(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => [d, f.weekdays[i]]));
   $("platforms").innerHTML = bars(f.platforms.map((p) => [p.name, p.plays]));
@@ -183,7 +186,7 @@ function showOwnerControls() {
   const render = () => {
     $("visibility").textContent = profile.is_public ? "public" : "private";
     $("toggle-public").textContent = profile.is_public ? "Make private" : "Make public";
-    $("share-link").textContent = profile.is_public ? `Share: ${location.origin}/u/${profile.slug}` : "";
+    $("share-link").innerHTML = profile.is_public ? `<a href="/u/${esc(profile.slug)}">Share link</a>` : "";
   };
   render();
   $("toggle-public").onclick = async () => {

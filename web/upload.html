@@ -4,10 +4,12 @@
 <title>Upload your Spotify data · #RealStatsEnjoyer</title>
 <link rel="stylesheet" href="/basic.css">
 </head><body>
-<h1>#RealStatsEnjoyer</h1>
-<div class="muted"><a href="/">Home</a> · <a href="/privacy">Privacy</a></div>
-
-<h2>Upload your Spotify data</h2>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="/">#RealStatsEnjoyer</a>
+  <nav><a href="/me">My stats</a><a href="/upload">Upload</a><a class="hide-sm" href="/privacy">Privacy</a></nav>
+</div></header>
+<main class="wrap page">
+<h1>Upload your Spotify data</h1>
 
 <div id="signed-out" hidden>
   <p>Log in so your stats are saved to your own account.</p>
@@ -30,5 +32,6 @@
   <div id="summary"></div>
 </div>
 
+</main>
 <script type="module" src="/upload.js"></script>
 </body></html>

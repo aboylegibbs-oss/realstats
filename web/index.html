@@ -4,78 +4,118 @@
 <title>#RealStatsEnjoyer</title>
 <link rel="stylesheet" href="/basic.css">
 </head><body>
-<h1>#RealStatsEnjoyer</h1>
-<div class="muted">
-  <a href="/">Home</a> · <a href="/me">My stats</a> · <a href="/upload">Upload</a> · <a href="/privacy">Privacy</a>
-  · <span id="auth"></span>
-</div>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="/">#RealStatsEnjoyer</a>
+  <nav>
+    <a href="/me">My stats</a><a href="/upload">Upload</a><a class="hide-sm" href="/privacy">Privacy</a>
+    <span id="auth"></span>
+  </nav>
+</div></header>
 
+<main class="wrap">
 <div id="message"></div>
 
 <div id="page" hidden>
-  <h2 id="name"></h2>
-  <p id="summary"></p>
-  <p id="owner-controls" hidden>
-    Your page is <b id="visibility"></b>. <button id="toggle-public"></button>
-    <span class="muted" id="share-link"></span>
-  </p>
-
-  <div id="ranges">
-    <button data-days="7">Last 7 days</button>
-    <button data-days="30">Last 30 days</button>
-    <button data-days="365">Last year</button>
-    <button data-days="">All time</button>
+  <!-- Who + big numbers -->
+  <div class="hero">
+    <div class="avatar" id="avatar"></div>
+    <div>
+      <h1 id="name"></h1>
+      <div class="muted" id="since"></div>
+    </div>
+    <div class="owner" id="owner-controls" hidden>
+      <span>Your page is <b id="visibility"></b></span>
+      <button class="ghost" id="toggle-public"></button>
+      <span id="share-link"></span>
+    </div>
   </div>
-  <p class="muted" id="range-summary"></p>
-  <div class="row">
-    <div><h3>Artists</h3><div id="top-artist"></div></div>
-    <div><h3>Tracks</h3><div id="top-track"></div></div>
-    <div><h3>Albums</h3><div id="top-album"></div></div>
-  </div>
+  <div class="stats" id="summary"></div>
 
-  <!-- Everything below the top lists follows the range buttons too, except the all-time tables. -->
-  <h2>Fun stuff</h2>
-  <div class="facts" id="facts"></div>
-
-  <div class="row">
-    <div><h3>What hour you listen <span class="muted" id="tz"></span></h3><div id="hours"></div></div>
-    <div><h3>What day you listen</h3><div id="weekdays"></div>
-         <h3>Where you listen</h3><div id="platforms"></div></div>
+  <!-- Range switcher: everything below follows it, except tables marked all time -->
+  <div class="rangebar">
+    <div id="ranges">
+      <button data-days="7">7 days</button>
+      <button data-days="30">30 days</button>
+      <button data-days="365">1 year</button>
+      <button data-days="">All time</button>
+    </div>
+    <span class="muted" id="range-summary"></span>
   </div>
 
-  <h2>Genres</h2>
-  <p class="muted" id="genre-note"></p>
-  <div class="row">
-    <div><h3>Top genres</h3><div id="genres"></div></div>
-    <div><h3>By season (all time)</h3><div id="seasons"></div></div>
-  </div>
+  <section class="card">
+    <h2>Top</h2>
+    <div class="grid three">
+      <div><h3>Artists</h3><div id="top-artist"></div></div>
+      <div><h3>Tracks</h3><div id="top-track"></div></div>
+      <div><h3>Albums</h3><div id="top-album"></div></div>
+    </div>
+  </section>
 
-  <h2>Skips</h2>
-  <p id="skip-rate"></p>
-  <div class="row">
-    <div><h3>Most skipped (10+ plays)</h3><div id="most-skipped"></div></div>
-    <div><h3>Never skipped</h3><div id="ride-or-die"></div></div>
-  </div>
+  <section class="card">
+    <h2>Fun facts</h2>
+    <p class="sub">The little things.</p>
+    <div class="facts" id="facts"></div>
+  </section>
 
-  <h2>Discoveries</h2>
-  <p id="discovery-count"></p>
-  <div class="row">
-    <div><h3>New artists you played most</h3><div id="discoveries"></div></div>
-    <div><h3>How you met your top artists</h3><div id="firsts"></div></div>
-  </div>
+  <section class="card">
+    <h2>When &amp; where</h2>
+    <p class="sub">Times are in <span id="tz"></span>.</p>
+    <div class="grid">
+      <div><h3>By hour</h3><div id="hours"></div></div>
+      <div><h3>By day</h3><div id="weekdays"></div>
+           <h3 style="margin-top:24px">By device</h3><div id="platforms"></div></div>
+    </div>
+  </section>
 
-  <h2>Eras</h2>
-  <div class="row">
-    <div><h3>Top artist each month</h3><div id="eras"></div></div>
-    <div><h3>Top genres each month</h3><div id="genre-months"></div></div>
-  </div>
+  <section class="card">
+    <h2>Genres</h2>
+    <p class="sub" id="genre-note"></p>
+    <div class="grid">
+      <div><h3>Top genres</h3><div id="genres"></div></div>
+      <div><h3>By season · all time</h3><div id="seasons"></div></div>
+    </div>
+  </section>
 
-  <h2>Year by year</h2>
-  <div id="years"></div>
+  <section class="card">
+    <h2>Skips</h2>
+    <p class="sub" id="skip-rate"></p>
+    <div class="grid">
+      <div><h3>Most skipped · 10+ starts</h3><div id="most-skipped"></div></div>
+      <div><h3>Never skipped</h3><div id="ride-or-die"></div></div>
+    </div>
+  </section>
 
-  <h2>Recent plays</h2>
-  <div id="recent"></div>
+  <section class="card">
+    <h2>Discoveries</h2>
+    <p class="sub" id="discovery-count"></p>
+    <div class="grid">
+      <div><h3>New artists, most played</h3><div id="discoveries"></div></div>
+      <div><h3>How you met your top artists</h3><div id="firsts"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Eras</h2>
+    <p class="sub">Who and what owned each month.</p>
+    <div class="grid">
+      <div><h3>Top artist</h3><div id="eras"></div></div>
+      <div><h3>Top genres</h3><div id="genre-months"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Year by year</h2>
+    <p class="sub">All time.</p>
+    <div id="years"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent plays</h2>
+    <p class="sub">The last 50.</p>
+    <div id="recent"></div>
+  </section>
 </div>
+</main>
 
 <script type="module" src="/stats.js"></script>
 </body></html>
