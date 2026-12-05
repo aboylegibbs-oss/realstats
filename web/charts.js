@@ -1,4 +1,4 @@
-// Tiny two-ink SVG charts with hover tooltips. No libraries.
+// Tiny SVG charts with hover tooltips. No libraries.
 // Colors come from the CSS variables in basic.css, so a real palette later is one place.
 //   columns(el, points)      bars over time / categories   points: [{label, value, tip}]
 //   line(el, points, opts)   one line + soft area, crosshair tooltip
@@ -122,7 +122,7 @@ export function line(el, points, { height = 200, fmtTick, area = true, max: fixe
       else { d += `L${x(i)},${y(p.value)}`; a += `L${x(i)},${y(p.value)}`; }
     });
     if (open && area) a += `L${x(points.length - 1)},${T + plotH}L${startX},${T + plotH}Z`;
-    if (area) add(s, "path", { d: a, fill: css("--blue-wash") });
+    if (area) add(s, "path", { d: a, fill: css("--wash-b") });
     add(s, "path", { d, fill: "none", stroke: css("--mark"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
     xLabels(s, points, x, H - 6, plotW);
     const cross = add(s, "line", { y1: T, y2: T + plotH, stroke: css("--ink-3"), "stroke-width": 1, visibility: "hidden" });
@@ -151,7 +151,7 @@ export function heatmap(el, gridVals, { unit = "plays" } = {}) {
     const cw = (W - L - R) / 24, ch = Math.min(26, Math.max(14, cw * 0.9)), H = T + ch * 7 + B;
     const max = Math.max(1, ...gridVals.flat());
     const s = svg(W, H);
-    // Sequential: paper → blue ink, the busiest hour in pink.
+    // Sequential: empty → burnt orange, the busiest hour in avocado.
     const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const [p0, p1, hot] = [hex(css("--fill")), hex(css("--mark")), css("--accent")];
     const shade = (v) => {
@@ -196,7 +196,7 @@ export function multiples(el, rows, { unit = "plays" } = {}) {
         const x = (i) => (W * i) / (n - 1), y = (v) => H - 2 - ((H - 4) * v) / max;
         let d = "";
         r.points.forEach((p, i) => (d += `${i ? "L" : "M"}${x(i)},${y(p.value)}`));
-        add(s, "path", { d: d + `L${W},${H}L0,${H}Z`, fill: css("--blue-wash") });
+        add(s, "path", { d: d + `L${W},${H}L0,${H}Z`, fill: css("--wash-b") });
         add(s, "path", { d, fill: "none", stroke: css("--mark"), "stroke-width": 1.5, "stroke-linejoin": "round" });
         const dot = add(s, "circle", { r: 3.5, fill: css("--accent"), visibility: "hidden" });
         const hit = add(s, "rect", { x: 0, y: 0, width: W, height: H, fill: "transparent" });

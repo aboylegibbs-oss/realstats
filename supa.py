@@ -41,6 +41,10 @@ def live_users():
                           "&profiles.live_tracking=eq.true")
 
 
+def save_spotify_name(user_id, name):
+    request("PATCH", f"profiles?id=eq.{user_id}", {"spotify_name": name}, prefer="return=minimal")
+
+
 def latest_live_play(user_id):
     rows = request("GET", f"plays?select=played_at&user_id=eq.{user_id}&source=eq.api"
                           "&order=played_at.desc&limit=1")
