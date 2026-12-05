@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 import genres
 import supa
-from connect import api, load_env, refresh
+from connect import api, load_env, refresh, spotify_name
 
 
 def to_ms(ts):
@@ -26,6 +26,11 @@ def log_user(env, user_id, refresh_token):
     tok = refresh(env, refresh_token)
     if tok["refresh_token"] != refresh_token:          # Spotify rotated it: keep the new one
         supa.save_token(user_id, tok["refresh_token"])
+
+    try:                                               # keep their page name in step with Spotify
+        supa.save_spotify_name(user_id, spotify_name(api(tok, "/me")))
+    except urllib.error.HTTPError:
+        pass                                           # nice to have; plays matter more
 
     path = "/me/player/recently-played?limit=50"
     last = supa.latest_live_play(user_id)

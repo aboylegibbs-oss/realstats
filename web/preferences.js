@@ -12,7 +12,7 @@ $("units").checked = (await getUnits(sb, user)) === "minutes";
 
 let profile = null;
 if (user) {
-  ({ data: profile } = await sb.from("profiles").select("id, is_public, slug").eq("id", user.id).single());
+  ({ data: profile } = await sb.from("profiles").select("id, is_public, slug, display_name, spotify_name, custom_name").eq("id", user.id).single());
   $("who").textContent = "Saved to your account, so it follows you on any device.";
 } else {
   $("who").innerHTML = 'Saved in this browser only. <a href="/me">Log in</a> to save it to your account.';
@@ -42,5 +42,31 @@ if (profile) {
     if (error) { alert("Couldn't change it: " + error.message); $("public").checked = profile.is_public; return; }
     profile.is_public = $("public").checked;
     render();
+  };
+}
+
+// Name on your page: what you type here wins, then your Spotify username (if you've
+// connected Spotify), then your Google name. Leave it empty to use the default.
+if (profile) {
+  $("name-row").hidden = false;
+  const fallback = profile.spotify_name || profile.display_name || "";
+  const source = profile.spotify_name ? "your Spotify username" : "your Google name";
+  const note = (saved) => {
+    $("name-note").textContent = (saved ? `${saved} ` : "") +
+      `Leave it empty to use ${source}${fallback ? `, ${fallback}` : ""}.`;
+  };
+  $("custom-name").value = profile.custom_name || "";
+  $("custom-name").placeholder = fallback;
+  note();
+  $("name-row").onsubmit = async (e) => {
+    e.preventDefault();
+    const custom_name = $("custom-name").value.trim() || null;
+    $("save-name").disabled = true;
+    const { error } = await sb.from("profiles").update({ custom_name }).eq("id", profile.id);
+    $("save-name").disabled = false;
+    if (error) { note("Couldn't save your name: " + error.message + "."); return; }
+    profile.custom_name = custom_name;
+    $("custom-name").value = custom_name || "";
+    note(custom_name ? `Saved. Your page now shows ${custom_name}.` : "Saved.");
   };
 }

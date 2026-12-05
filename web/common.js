@@ -36,7 +36,7 @@ export function bars(rows, fmt = num) {
   if (!rows.length) return '<p class="muted">Nothing here yet.</p>';
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return '<table class="bars">' + rows.map(([label, v]) =>
-    `<tr><td>${cellHtml(label)}</td><td><div class="track"><div class="bar" style="width:${(100 * v) / max}%"></div></div></td><td>${esc(fmt(v))}</td></tr>`).join("") + "</table>";
+    `<tr${v === max ? ' class="top"' : ""}><td>${cellHtml(label)}</td><td><div class="track"><div class="bar" style="width:${(100 * v) / max}%"></div></div></td><td>${esc(fmt(v))}</td></tr>`).join("") + "</table>";
 }
 
 // Long lists: show the first few, the rest behind "show all".

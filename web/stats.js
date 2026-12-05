@@ -21,7 +21,8 @@ const unit = () => (MIN ? "minutes" : "plays");
 const amount = (r) => Math.round(MIN ? r.minutes ?? 0 : r.plays ?? 0);
 const both = (r) => `${num(r.minutes)} minutes · ${num(r.plays)} plays`;
 const A = (name) => artistLink(name, profile.slug);
-let rangeToken = 0;                                // ignore slow answers from a range you've left
+let rangeToken = 0;
+let firstPlay = null;                              // for the "May 2015 – now" label                                // ignore slow answers from a range you've left
 
 async function main() {
   const user = await renderAuth("/me");
@@ -40,15 +41,14 @@ async function main() {
   }
   $("page").hidden = false;
   $("name").textContent = profile.display_name || "Someone";
-  if (profile.avatar_url) $("avatar").outerHTML = `<img class="avatar" id="avatar" alt="" src="${esc(profile.avatar_url)}">`;
+  // A green circle with the first letter of the page name (Google's letter pictures don't match the site).
+  $("avatar").textContent = [...($("name").textContent.trim() || "?")][0].toUpperCase();
+  $("avatar").setAttribute("aria-hidden", "true");
 
   const [s] = await rpc("stats_summary", { uid: profile.id });
   const since = (d) => new Date(d).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   $("since").textContent = s.plays ? `Listening since ${since(s.first_play)}` : "No plays yet.";
-  $("summary").innerHTML = (MIN
-    ? [["Minutes", num(s.minutes)], ["Plays", num(s.plays)], ["Artists", num(s.artists)], ["Songs", num(s.tracks)]]
-    : [["Plays", num(s.plays)], ["Hours", num(Math.round(s.minutes / 60))], ["Artists", num(s.artists)], ["Songs", num(s.tracks)]])
-    .map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
+  firstPlay = s.first_play;
 
   if (profile.is_me) {
     showOwnerControls();
@@ -73,9 +73,7 @@ async function showRange(button) {
 
   const [s] = await rpc("stats_summary", { uid: profile.id, since });
   if (token !== rangeToken) return;
-  $("range-summary").textContent = MIN
-    ? `${num(s.minutes)} minutes · ${num(s.plays)} plays`
-    : `${num(s.plays)} plays · ${num(Math.round(s.minutes / 60))} hours`;
+  showSummary(s, since);
 
   const tops = await Promise.all(["artist", "track", "album"].map((kind) =>
     rpc("stats_top", { uid: profile.id, kind, since, lim: 10, by_minutes: MIN })));
@@ -100,6 +98,17 @@ async function showRange(button) {
   showSkips(k);
   showDiscoveries(f);
   $("first-songs").innerHTML = table(["Year", "Song", "Artist"], m.first_songs.map((r) => [r.year, r.name, A(r.artist)]));
+}
+
+// ── Big numbers at the top: totals for the chosen range ──
+function showSummary(s, since) {
+  $("summary").innerHTML = (MIN
+    ? [["Minutes", num(s.minutes)], ["Plays", num(s.plays)], ["Artists", num(s.artists)], ["Songs", num(s.tracks)]]
+    : [["Plays", num(s.plays)], ["Minutes", num(s.minutes)], ["Artists", num(s.artists)], ["Songs", num(s.tracks)]])
+    .map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
+  $("range-summary").textContent = since
+    ? `${new Date(since).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} – today`
+    : firstPlay ? `${new Date(firstPlay).toLocaleDateString(undefined, { month: "long", year: "numeric" })} – today` : "";
 }
 
 // ── Over time ──
@@ -273,7 +282,7 @@ async function showYears() {
     tip: `<b>${r.year}</b><br>${both(r)}<br>Top artist: ${esc(MIN ? r.top_artist_min : r.top_artist)}` })), { height: 200 });
   $("years").innerHTML = MIN
     ? table(["Year", "Minutes", "Plays", "Top artist"], rows.map((r) => [r.year, num(r.minutes), num(r.plays), A(r.top_artist_min)]))
-    : table(["Year", "Plays", "Hours", "Top artist"], rows.map((r) => [r.year, num(r.plays), num(r.hours), A(r.top_artist)]));
+    : table(["Year", "Plays", "Minutes", "Top artist"], rows.map((r) => [r.year, num(r.plays), num(r.minutes), A(r.top_artist)]));
 }
 
 async function showRecent() {

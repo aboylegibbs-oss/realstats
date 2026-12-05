@@ -28,13 +28,14 @@ async function main() {
   $("back").href = profile.slug === OWNER_SLUG ? "/" : `/u/${profile.slug}`;
   $("back").textContent = `← ${profile.is_me ? "Your" : (profile.display_name || "Their") + "'s"} stats`;
   $("name").textContent = a.name;
+  document.querySelector(".artist-avatar").textContent = [...(a.name.trim() || "?")][0].toUpperCase();
   const rank = MIN ? a.rank_minutes : a.rank_plays;
   $("rank").textContent = `#${num(rank)} of ${num(a.artists_total)} artists by ${MIN ? "minutes" : "plays"} · ${a.share}% of all plays`;
   $("genres").innerHTML = (a.genres || []).map((g) => `<span class="chip">${esc(g)}</span>`).join("");
 
   $("summary").innerHTML = (MIN
     ? [["Minutes", num(a.minutes)], ["Plays", num(a.plays)], ["Songs", num(a.songs)], ["Days listened", num(a.days_listened)]]
-    : [["Plays", num(a.plays)], ["Hours", num(a.minutes / 60)], ["Songs", num(a.songs)], ["Days listened", num(a.days_listened)]])
+    : [["Plays", num(a.plays)], ["Minutes", num(a.minutes)], ["Songs", num(a.songs)], ["Days listened", num(a.days_listened)]])
     .map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
 
   // How you met

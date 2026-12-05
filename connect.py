@@ -10,6 +10,7 @@ Run:  uv run --no-project python connect.py
 import base64
 import os
 import json
+import re
 import secrets
 import time
 import urllib.parse
@@ -99,6 +100,15 @@ def api(tok, path):
         return json.load(r) if r.status != 204 else {}
 
 
+def spotify_name(me):
+    """The name to show for someone with the Spotify sign-in: their username, unless Spotify
+    made it up (a long random string like 31abc...), then their Spotify display name."""
+    uid = me.get("id") or ""
+    if uid and not re.fullmatch(r"[a-z0-9]{20,}", uid):
+        return uid
+    return me.get("display_name") or uid or None
+
+
 if __name__ == "__main__":
     import supa
     env = load_env()
@@ -107,6 +117,7 @@ if __name__ == "__main__":
     supa.save_token(owner, tok["refresh_token"])
     supa.request("PATCH", f"profiles?id=eq.{owner}", {"live_tracking": True})
     me = api(tok, "/me")
+    supa.save_spotify_name(owner, spotify_name(me))
     print(f"\nConnected as {me.get('display_name') or me.get('id')}; sign-in saved to the database.\n")
     print("Last 5 plays:")
     for item in api(tok, "/me/player/recently-played?limit=5")["items"]:

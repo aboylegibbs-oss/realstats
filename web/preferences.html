@@ -23,6 +23,17 @@
     </label>
   </div>
 
+  <form class="setting name-setting" id="name-row" hidden>
+    <div>
+      <label for="custom-name"><b>Name on your page</b></label>
+      <div class="muted" id="name-note"></div>
+    </div>
+    <div class="name-field">
+      <input type="text" id="custom-name" maxlength="40" autocomplete="nickname">
+      <button type="submit" id="save-name">Save name</button>
+    </div>
+  </form>
+
   <div class="setting" id="public-row" hidden>
     <div>
       <b>Public stats page</b>
