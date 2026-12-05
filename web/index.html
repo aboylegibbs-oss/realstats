@@ -18,7 +18,6 @@
 <div id="page" hidden>
   <!-- Who + big numbers -->
   <div class="hero">
-    <div class="avatar" id="avatar"></div>
     <div>
       <h1 id="name"></h1>
       <div class="muted" id="since"></div>
@@ -38,8 +37,10 @@
       <button data-days="">All time</button>
     </div>
     <span class="muted" id="range-summary"></span>
+    <button type="button" class="ghost filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Hide genres</button>
     <a class="muted units-link" id="units-link" href="/preferences"></a>
   </div>
+  <div class="filter-panel" id="filter-panel" hidden></div>
 
   <div class="stats" id="summary"></div>
 
@@ -96,7 +97,7 @@
 
   <section class="card">
     <div class="card-head">
-      <div><h2>Seasons</h2><p class="sub">All time. Winter is Dec–Feb.</p></div>
+      <div><h2>Seasons</h2><p class="sub">All time. What you play more of in each season than the rest of the year, in at least two different years. Winter is Dec–Feb.</p></div>
       <div class="seg" id="season-mode">
         <button data-mode="combined" class="active">All years together</button>
         <button data-mode="each">Each year</button>

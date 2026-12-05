@@ -48,31 +48,27 @@ a:hover { color: var(--mark); }
 .topbar nav a { text-decoration: none; } .topbar nav a:hover { color: var(--mark); }
 
 /* ── Headings ── */
-h1, h2, .brand, .stats b, .season h3, .season-total b, td.rank, .avatar { font-variation-settings: "SOFT" 100, "WONK" 1; }
+h1, h2, .brand, .stats b, .season h3, .season-total b, td.rank { font-variation-settings: "SOFT" 100, "WONK" 1; }
 h1 { font: 900 clamp(52px, 10vw, 120px)/.92 var(--display); letter-spacing: -.02em; margin: 0; }
 h2 { font: 800 38px/1.05 var(--display); letter-spacing: -.01em; margin: 0 0 8px; }
 h3 { font-size: 14px; font-weight: 650; color: var(--ink); margin: 0 0 10px; }
 .sub { color: var(--ink-2); margin: 0 0 22px; font-size: 14px; max-width: 70ch; }
 
 /* ── Hero: the loud part. Name in cream-filled heavy type over three stacked stripes. ── */
-.hero { padding: 48px 0 32px; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 28px; align-items: end; }
+.hero { padding: 48px 0 32px; display: grid; grid-template-columns: 1fr auto; gap: 8px 28px; align-items: end; }
+.hero h1 { line-height: 1; padding-bottom: .16em; overflow-wrap: anywhere; }
 .hero h1 { color: var(--ink);
   text-shadow: .03em .03em 0 var(--gold), .06em .06em 0 var(--mark), .09em .09em 0 var(--rust);
   animation: stack 900ms cubic-bezier(.2,.7,.2,1) both; }
 @keyframes stack { from { text-shadow: 0 0 0 var(--gold), 0 0 0 var(--mark), 0 0 0 var(--rust); } }
-img.avatar { filter: sepia(.55) saturate(1.2) contrast(1.05); box-shadow: 4px 4px 0 var(--gold), 8px 8px 0 var(--mark); }
-.hero h1 + * { margin-top: 22px; }
 #since { font-size: 14px; color: var(--ink-2); }
-.avatar { width: 88px; height: 88px; border-radius: 50%; background: var(--accent); flex: none; object-fit: cover;
-  box-shadow: 4px 4px 0 var(--gold); align-self: center;
-  display: grid; place-items: center; color: var(--card); font: 900 44px/1 var(--display); }
 .hero .owner { font-size: 14px; color: var(--ink-2); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; align-self: center; }
 
 /* Lifetime numbers: a row of big condensed numerals, no boxes */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 40px;
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 32px;
   padding: 40px 0 26px; border-bottom: 1px solid var(--line); margin-bottom: 8px;
   background: linear-gradient(var(--gold) 0 5px, transparent 5px 8px, var(--mark) 8px 13px, transparent 13px 16px, var(--rust) 16px 21px, transparent 21px) top / 100% 21px no-repeat; }
-.stats b { display: block; font: 800 50px/1 var(--display); color: var(--ink); letter-spacing: -.02em; }
+.stats b { display: block; font: 800 clamp(36px, 5vw, 50px)/1 var(--display); color: var(--ink); letter-spacing: -.02em; }
 .stats span { font-size: 14px; color: var(--ink-2); }
 .stats span::first-letter { text-transform: uppercase; }
 
@@ -143,7 +139,6 @@ input[type=file] { padding: 20px; border: 1.5px dashed var(--mark); border-radiu
   .rangebar { position: static; }
   .topbar nav .hide-sm { display: none; }
   .hero { grid-template-columns: 1fr; padding-top: 28px; }
-  .avatar { width: 64px; height: 64px; font-size: 32px; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats b { font-size: 42px; }
   h2 { font-size: 34px; }
@@ -189,12 +184,39 @@ button:disabled { opacity: .6; cursor: default; }
 .axis-note { font-size: 11px; color: var(--ink-3); margin-top: 8px; }
 a.artist { text-decoration: none; } a.artist:hover { text-decoration: underline; color: var(--mark); }
 
+/* ── Genre filter ── */
+.filter-toggle { padding: 6px 14px; }
+.filter-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.filter-toggle.on:hover { background: var(--ink); border-color: var(--ink); }
+.filter-panel { padding: 18px 0 8px; border-bottom: 1px solid var(--line); }
+.filter-row + .filter-row { margin-top: 16px; }
+.filter-label { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+.filter-label .muted { font-weight: 400; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pick { background: var(--card); color: var(--ink); border: 1px solid var(--line); padding: 4px 12px; font-size: 13px; font-weight: 500; }
+.pick span { color: var(--ink-3); font-size: 12px; margin-left: 2px; }
+.pick:hover { background: var(--wash-b); border-color: var(--mark); color: var(--ink); }
+.pick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.pick[aria-pressed="true"] span { color: var(--line); }
+.pick.quick { border-color: var(--mark); color: var(--mark); font-weight: 600; }
+.pick.quick[aria-pressed="true"] { background: var(--mark); color: var(--card); }
+/* Artists hidden by a genre: struck through until you keep them */
+.artist-pick[aria-pressed="true"] { background: transparent; color: var(--ink-3); border-color: var(--line); text-decoration: line-through; }
+.artist-pick[aria-pressed="false"] { border-color: var(--accent); color: var(--accent); }
+.filter-panel details summary { margin-top: 8px; }
+.filter-panel details .picks { margin-top: 6px; }
+.filter-panel input[type=text] { max-width: 220px; }
+
 /* Seasons */
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.seasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 20px; }
+.seasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-top: 20px; }
 .season { background: var(--wash-b); border-radius: 6px; padding: 16px 16px 18px; }
 .season h3 { margin-bottom: 4px; color: var(--mark); font: 800 26px/1.05 var(--display); }
-.season-total { font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+.season-lead { font-family: var(--display); font-variation-settings: "SOFT" 100; font-size: 19px; line-height: 1.25; margin: 6px 0 12px; }
+.season-lead b { color: var(--mark); font-weight: 800; }
+.season-total { font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+.season details summary { margin-top: 10px; }
+.season-chart { margin-top: 20px; }
 .season-total b { font: 800 22px/1 var(--display); color: var(--ink); }
 .season-label { font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 14px 0 4px; }
 .season ol { margin: 0; padding-left: 18px; font-size: 13px; }
@@ -212,6 +234,5 @@ a.artist { text-decoration: none; } a.artist:hover { text-decoration: underline;
 
 /* Artist pages */
 .back { font-size: 13px; text-decoration: none; display: inline-block; margin-bottom: 6px; color: var(--mark); }
-.artist-avatar { display: grid; place-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { font-size: 12px; border: 1px solid var(--mark); border-radius: 999px; padding: 2px 10px; color: var(--mark); background: var(--card); }

@@ -8,6 +8,10 @@ import { OWNER_SLUG } from "./config.js";
 import { sb, $, esc, num, pct, day, monthName, hourName, duration, raw, artistLink, table, bars, folded, rpc,
          renderAuth, unitsFor } from "./common.js";
 import { columns, line, heatmap, multiples, buckets, bucketLabel, fmt } from "./charts.js";
+import { setupFilter, filterArgs } from "./filter.js";
+
+// Arguments for a stats function: who, plus the genre filter if one is on.
+const F = (args = {}) => ({ uid: profile.id, ...args, ...filterArgs() });
 
 // ── Which page? ────────────────────────────────────────────────────────
 const path = location.pathname.replace(/\/+$/, "");
@@ -21,8 +25,10 @@ const unit = () => (MIN ? "minutes" : "plays");
 const amount = (r) => Math.round(MIN ? r.minutes ?? 0 : r.plays ?? 0);
 const both = (r) => `${num(r.minutes)} minutes · ${num(r.plays)} plays`;
 const A = (name) => artistLink(name, profile.slug);
-let rangeToken = 0;
-let firstPlay = null;                              // for the "May 2015 – now" label                                // ignore slow answers from a range you've left
+let rangeToken = 0;                                // ignore slow answers from a range you've left
+let firstPlay = null;
+const latest = {};                                 // same, for the all-time cards: latest.seasons etc.
+const fresh = (key) => { const t = (latest[key] = (latest[key] || 0) + 1); return () => latest[key] === t; };                              // for the "May 2015 – now" label
 
 async function main() {
   const user = await renderAuth("/me");
@@ -41,9 +47,6 @@ async function main() {
   }
   $("page").hidden = false;
   $("name").textContent = profile.display_name || "Someone";
-  // A green circle with the first letter of the page name (Google's letter pictures don't match the site).
-  $("avatar").textContent = [...($("name").textContent.trim() || "?")][0].toUpperCase();
-  $("avatar").setAttribute("aria-hidden", "true");
 
   const [s] = await rpc("stats_summary", { uid: profile.id });
   const since = (d) => new Date(d).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -57,6 +60,13 @@ async function main() {
     if (tz) await sb.from("profiles").update({ timezone: tz }).eq("id", profile.id);
   }
   document.querySelectorAll("#ranges button").forEach((b) => (b.onclick = () => showRange(b)));
+  // Changing the genre filter reloads everything it touches.
+  await setupFilter(profile.id, () => {
+    showRange(document.querySelector("#ranges .active"));
+    showSeasons();
+    showYears();
+    showRecent();
+  });
   showRange(document.querySelector('#ranges button[data-days="30"]'));
   showSeasons();
   showYears();
@@ -71,12 +81,12 @@ async function showRange(button) {
   const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
   const grain = !days ? "month" : days <= 31 ? "day" : "week";
 
-  const [s] = await rpc("stats_summary", { uid: profile.id, since });
+  const [s] = await rpc("stats_summary", F({ since }));
   if (token !== rangeToken) return;
   showSummary(s, since);
 
   const tops = await Promise.all(["artist", "track", "album"].map((kind) =>
-    rpc("stats_top", { uid: profile.id, kind, since, lim: 10, by_minutes: MIN })));
+    rpc("stats_top", F({ kind, since, lim: 10, by_minutes: MIN }))));
   if (token !== rangeToken) return;
   const [ta, tt, tal] = tops;
   $("top-artist").innerHTML = table(["#", "Artist", UNIT()], ta.map((r, i) => [i + 1, A(r.name), num(amount(r))]));
@@ -84,11 +94,11 @@ async function showRange(button) {
   $("top-album").innerHTML = table(["#", "Album", "Artist", UNIT()], tal.map((r, i) => [i + 1, r.name, A(r.artist), num(amount(r))]));
 
   const [f, g, k, m, t] = await Promise.all([
-    rpc("stats_fun", { uid: profile.id, since }),
-    rpc("stats_genres", { uid: profile.id, since }),
-    rpc("stats_skips", { uid: profile.id, since }),
-    rpc("stats_more", { uid: profile.id, since }),
-    rpc("stats_timeline", { uid: profile.id, since, grain }),
+    rpc("stats_fun", F({ since })),
+    rpc("stats_genres", F({ since })),
+    rpc("stats_skips", F({ since })),
+    rpc("stats_more", F({ since })),
+    rpc("stats_timeline", F({ since, grain })),
   ]);
   if (token !== rangeToken) return;
   showTimeline(t, since);
@@ -217,24 +227,34 @@ function showGenres(g, t, since) {
 
 // ── Seasons: all years together, or each season of each year ──
 async function showSeasons() {
-  const s = await rpc("stats_seasons", { uid: profile.id });
+  const current = fresh("showSeasons");
+  const s = await rpc("stats_seasons", F());
+  if (!current()) return;
   const comb = s.combined;
   const totalAll = comb.reduce((a, r) => a + amount(r), 0);
+  const list = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
   $("seasons-combined").innerHTML =
-    '<div id="season-chart" class="chart"></div>' +
-    '<p class="sub" style="margin-top:12px">"More than usual" = genres you play more in that season than the rest of the year (2× = twice as much).</p>' +
-    '<div class="seasons">' + comb.map((r) => `
+    '<div class="seasons">' + comb.map((r) => {
+      const so = r.standout.slice(0, 3);
+      return `
       <div class="season">
         <h3>${esc(r.name)}</h3>
-        <div class="season-total"><b>${num(amount(r))}</b> ${unit()} · ${pct(amount(r), totalAll)}%</div>
-        <div class="season-label">Top genres</div>${bars(r.genres.slice(0, 5).map((x) => [x.name, amount(x)]))}
-        <div class="season-label">More than usual</div>
-        ${r.standout.length ? `<ol>${r.standout.map((x) => `<li>${esc(x.name)} <span class="muted">${x.lift}×</span></li>`).join("")}</ol>` : '<p class="muted">Nothing stands out.</p>'}
-        <div class="season-label">Top artists</div>
-        <ol>${r.artists.slice(0, 3).map((x) => `<li>${cell(A(x.name))}</li>`).join("")}</ol>
-        <div class="season-label">Top songs</div>
-        <ol>${r.tracks.slice(0, 3).map((x) => `<li>${esc(x.name)} <span class="muted">· ${esc(x.artist)}</span></li>`).join("")}</ol>
-      </div>`).join("") + "</div>";
+        <p class="season-lead">${so.length
+          ? `More ${list(so.map((x) => `<b title="${x.lift}× as much as the rest of the year, in ${x.years} different years">${esc(x.name)}</b>`))}`
+          : '<span class="muted">Nothing stands out yet.</span>'}</p>
+        <div class="season-total"><b>${num(amount(r))}</b> ${unit()} · ${pct(amount(r), totalAll)}% of the year</div>
+        <details>
+          <summary>Top genres, artists and songs</summary>
+          ${r.standout.length ? `<div class="season-label">Played more than the rest of the year</div>
+            <ol>${r.standout.map((x) => `<li>${esc(x.name)} <span class="muted">${x.lift}× · ${x.years} years</span></li>`).join("")}</ol>` : ""}
+          <div class="season-label">Top genres</div>${bars(r.genres.slice(0, 5).map((x) => [x.name, amount(x)]))}
+          <div class="season-label">Top artists</div>
+          <ol>${r.artists.slice(0, 3).map((x) => `<li>${cell(A(x.name))}</li>`).join("")}</ol>
+          <div class="season-label">Top songs</div>
+          <ol>${r.tracks.slice(0, 3).map((x) => `<li>${esc(x.name)} <span class="muted">· ${esc(x.artist)}</span></li>`).join("")}</ol>
+        </details>
+      </div>`; }).join("") + "</div>" +
+    '<div id="season-chart" class="chart season-chart"></div>';
   columns($("season-chart"), comb.map((r) => ({ label: r.name, value: amount(r), tip: `<b>Every ${r.name.toLowerCase()}</b><br>${both(r)}` })), { height: 160, maxBar: 80 });
 
   const each = s.each;
@@ -277,7 +297,9 @@ function showDiscoveries(f) {
 
 // ── All time ──
 async function showYears() {
-  const rows = await rpc("stats_by_year", { uid: profile.id });
+  const current = fresh("showYears");
+  const rows = await rpc("stats_by_year", F());
+  if (!current()) return;
   columns($("years-chart"), rows.map((r) => ({ label: String(r.year), value: amount(r),
     tip: `<b>${r.year}</b><br>${both(r)}<br>Top artist: ${esc(MIN ? r.top_artist_min : r.top_artist)}` })), { height: 200 });
   $("years").innerHTML = MIN
@@ -286,7 +308,9 @@ async function showYears() {
 }
 
 async function showRecent() {
-  const rows = await rpc("stats_recent", { uid: profile.id, lim: 50 });
+  const current = fresh("showRecent");
+  const rows = await rpc("stats_recent", F({ lim: 50 }));
+  if (!current()) return;
   const when = (t) => new Date(t).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   $("recent").innerHTML = table(["When", "Track", "Artist", "Album"],
     rows.map((r) => [when(r.played_at), r.track, A(r.artist), r.album]));
