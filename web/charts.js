@@ -1,4 +1,4 @@
-// Tiny grayscale SVG charts with hover tooltips. No libraries.
+// Tiny two-ink SVG charts with hover tooltips. No libraries.
 // Colors come from the CSS variables in basic.css, so a real palette later is one place.
 //   columns(el, points)      bars over time / categories   points: [{label, value, tip}]
 //   line(el, points, opts)   one line + soft area, crosshair tooltip
@@ -88,7 +88,7 @@ export function columns(el, points, { height = 200, fmtTick, maxBar = 48 } = {})
     const bw = Math.min(maxBar, Math.max(1, step - gap)), pad = (step - bw) / 2;   // thin bars, centered in their slot
     const bars = points.map((p, i) => {
       const h = (plotH * p.value) / max;
-      return add(s, "path", { d: barPath(L + i * step + pad, T + plotH - h, bw, Math.max(h, 0)), fill: css("--ink"), class: "mark" });
+      return add(s, "path", { d: barPath(L + i * step + pad, T + plotH - h, bw, Math.max(h, 0)), fill: css("--mark"), class: "mark" });
     });
     xLabels(s, points, (i) => L + i * step + step / 2, H - 6, plotW);
     // Hit areas: the full column height, wider than the bar.
@@ -122,11 +122,11 @@ export function line(el, points, { height = 200, fmtTick, area = true, max: fixe
       else { d += `L${x(i)},${y(p.value)}`; a += `L${x(i)},${y(p.value)}`; }
     });
     if (open && area) a += `L${x(points.length - 1)},${T + plotH}L${startX},${T + plotH}Z`;
-    if (area) add(s, "path", { d: a, fill: css("--fill") });
-    add(s, "path", { d, fill: "none", stroke: css("--ink"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+    if (area) add(s, "path", { d: a, fill: css("--blue-wash") });
+    add(s, "path", { d, fill: "none", stroke: css("--mark"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
     xLabels(s, points, x, H - 6, plotW);
     const cross = add(s, "line", { y1: T, y2: T + plotH, stroke: css("--ink-3"), "stroke-width": 1, visibility: "hidden" });
-    const dot = add(s, "circle", { r: 4.5, fill: css("--ink"), stroke: css("--card"), "stroke-width": 2, visibility: "hidden" });
+    const dot = add(s, "circle", { r: 4.5, fill: css("--accent"), stroke: css("--card"), "stroke-width": 2, visibility: "hidden" });
     const hit = add(s, "rect", { x: L, y: T, width: plotW, height: plotH, fill: "transparent" });
     hit.onpointerdown = hit.onpointermove = (e) => {
       const box = s.getBoundingClientRect();
@@ -151,8 +151,14 @@ export function heatmap(el, gridVals, { unit = "plays" } = {}) {
     const cw = (W - L - R) / 24, ch = Math.min(26, Math.max(14, cw * 0.9)), H = T + ch * 7 + B;
     const max = Math.max(1, ...gridVals.flat());
     const s = svg(W, H);
-    // Sequential: one neutral hue, light → dark.
-    const shade = (v) => { const t = Math.sqrt(v / max); const l = Math.round(244 - t * (244 - 17)); return `rgb(${l},${l},${l})`; };
+    // Sequential: paper → blue ink, the busiest hour in pink.
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const [p0, p1, hot] = [hex(css("--fill")), hex(css("--mark")), css("--accent")];
+    const shade = (v) => {
+      if (v === max && v > 0) return hot;
+      const t = Math.sqrt(v / max);
+      return `rgb(${p0.map((c, i) => Math.round(c + t * (p1[i] - c))).join(",")})`;
+    };
     const hour = (h) => (h % 12 || 12) + (h < 12 ? "a" : "p");
     days.forEach((d, r) => {
       add(s, "text", { x: L - 6, y: T + r * ch + ch / 2 + 4, "text-anchor": "end", class: "axis" }, d);
@@ -190,9 +196,9 @@ export function multiples(el, rows, { unit = "plays" } = {}) {
         const x = (i) => (W * i) / (n - 1), y = (v) => H - 2 - ((H - 4) * v) / max;
         let d = "";
         r.points.forEach((p, i) => (d += `${i ? "L" : "M"}${x(i)},${y(p.value)}`));
-        add(s, "path", { d: d + `L${W},${H}L0,${H}Z`, fill: css("--fill") });
-        add(s, "path", { d, fill: "none", stroke: css("--ink"), "stroke-width": 1.5, "stroke-linejoin": "round" });
-        const dot = add(s, "circle", { r: 3.5, fill: css("--ink"), visibility: "hidden" });
+        add(s, "path", { d: d + `L${W},${H}L0,${H}Z`, fill: css("--blue-wash") });
+        add(s, "path", { d, fill: "none", stroke: css("--mark"), "stroke-width": 1.5, "stroke-linejoin": "round" });
+        const dot = add(s, "circle", { r: 3.5, fill: css("--accent"), visibility: "hidden" });
         const hit = add(s, "rect", { x: 0, y: 0, width: W, height: H, fill: "transparent" });
         hit.onpointerdown = hit.onpointermove = (e) => {
           const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - s.getBoundingClientRect().left) / W) * (n - 1))));
